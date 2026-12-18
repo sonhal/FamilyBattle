@@ -65,6 +65,19 @@ Write a short report to sonhal:
 - anything you changed outside `/opt/familybattle` (files edited, with backup paths)
 - anything that needs his decision
 
+## Task: December doors (before Sat Dec 19, 00:00 Oslo)
+
+The weekly season ends after week 11. From Dec 19 to Dec 31 there is one puzzle a day, all
+catch-up-able until New Year's Eve at 17:00, when the winner is revealed. To switch over:
+
+1. Upgrade to the release that adds the doors ("Later: upgrading" below), and add the
+   `DAILY_START`, `DAILY_DAYS` and `SEASON_FINALE` lines from `.env.example` to `.env`. The
+   defaults are the same values, so the release also works without them.
+2. `docker compose run --rm tools load:daily --dry-run`, then without `--dry-run`. It prints
+   counts only. Never decode `scripts/daily-puzzles.txt` or select `groups`.
+3. Report the plan line and the result of
+   `SELECT week, status FROM puzzles WHERE week > 11 OR week IS NULL`.
+
 ## Later: upgrading to a new release
 
 When asked to upgrade, follow "Upgrading" in `docs/DEPLOY.md`: check out the new tag, update

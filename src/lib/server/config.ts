@@ -28,6 +28,12 @@ export const config = {
 	// Season calendar.
 	seasonStart: env.SEASON_START ?? '2026-10-04',
 	seasonWeeks: Number(env.SEASON_WEEKS ?? 13),
+	// Daily December challenges, one per day from DAILY_START, playable until the
+	// finale (Oslo local time). Weeks that would open on or after DAILY_START are
+	// dropped. DAILY_DAYS=0 turns the daily challenges off.
+	dailyStart: env.DAILY_START ?? '2026-12-19',
+	dailyDays: Number(env.DAILY_DAYS ?? 13),
+	seasonFinale: env.SEASON_FINALE ?? '2026-12-31T17:00',
 
 	// Development helpers, ignored in production.
 	production: env.NODE_ENV === 'production',

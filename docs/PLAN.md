@@ -47,6 +47,31 @@ change later without a data migration:
   The final week's results are revealed Thu Dec 31: the game ends on New Year's Eve and the winner
   is announced at the family's New Year's dinner.
 
+## December doors (Dec 19 – Dec 31)
+
+Decided Dec 18: the season ends with a cosy cabin-themed "julekalender" instead of weeks 12 and 13.
+
+| Topic     | Decision                                                                                       |
+| --------- | ---------------------------------------------------------------------------------------------- |
+| Rounds    | Weeks 1–11 stay. Then 13 daily doors ("luker"), Dec 19–31, stored as rounds 12–24 in `week`    |
+| Unlocking | Door `d` opens at 00:00 Oslo on `DAILY_START + d − 1`                                          |
+| Catch-up  | Every unlocked door stays playable until the finale, `SEASON_FINALE` (Dec 31, 17:00 Oslo)      |
+| Reveal    | Answers, final rankings and voting for all doors at the finale; votes lock Jan 3 00:00         |
+| Live view | As for weeks: finishing a door shows its provisional ranking (finished attempts only)          |
+| Points    | A door is worth `DAILY_WEIGHT` = ½ a week (5, 3.5, 2.5, …); one season total, 2 worst dropped  |
+| Countdown | Front page: big number of challenges left until New Year (today's included), and a clock       |
+| Puzzles   | Pre-made, fairly hard to hard, general topics; 13 + 2 spares in `scripts/daily-puzzles.txt`    |
+| Spoilers  | The file is base64: no accidental reading, not secret. `load:daily` never prints words         |
+| Theme     | Timber-cabin look: log header, lusekofte band, snowfall, candlelight; dark mode is the evening |
+
+- `buildSeason` drops weeks that would open on or after `DAILY_START`, so the deployed
+  `SEASON_WEEKS=13` keeps working and yields 11 weeks.
+- The open phase of a door runs until the finale, so the existing leak rules hold: standings and
+  `/dag/[d]` show a door to a viewer only once they've finished it, and answers only after the
+  finale. Doors before their day are locked (start is refused server-side too).
+- `/uke/[n]` for a door round redirects to `/dag/[d]`. Play, results and voting for any round
+  share `lib/server/rounds.ts`.
+
 ## Season calendar
 
 Week `n` (1–13) opens on `2026-10-04 + 7·(n-1)` days at 00:00 Oslo time.
@@ -61,7 +86,7 @@ Week `n` (1–13) opens on `2026-10-04 + 7·(n-1)` days at 00:00 Oslo time.
   `phaseOf(week, now)` and `currentWeek(now)`.
 - DST: Norway leaves summer time on Sun Oct 25 at 03:00. The 00:00 boundaries are unaffected,
   and Luxon handles the offset.
-- Week 13 opens Dec 27 and its review ends Sun Jan 3. The concept doc says "final week closes Wed
+- (Superseded by the December doors above: the weeks stop after week 11.) Week 13 opens Dec 27 and its review ends Sun Jan 3. The concept doc says "final week closes Wed
   Dec 30", which is the end of the _open_ phase. Standings are final once week 13's review ends.
 - Testing: a `NOW_OVERRIDE` env var (ignored when `NODE_ENV=production`) lets you check each phase locally.
 

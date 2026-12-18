@@ -1,7 +1,10 @@
 # Family Battle
 
-A weekly Connections-style puzzle league for the family: one puzzle per week, played
-asynchronously Sunday to Wednesday, scored across the season. Built with SvelteKit 3,
+A Connections-style puzzle league for the family. The autumn season was one puzzle per week
+(played Sunday to Wednesday); from Dec 19 to New Year's Eve it is a cosy cabin-themed "julekalender"
+with one door (puzzle) a day and a countdown of challenges left until New Year. Missed doors can
+be caught up until the finale on Dec 31 at 17:00, when every answer and the season winner are
+revealed. Daily points are half a week's and add to the season total. Built with SvelteKit 3,
 SQLite and the Claude API (for puzzle generation). Once you've finished the week's puzzle you
 see the results so far; answers and final results come on Thursday.
 
@@ -35,7 +38,14 @@ pnpm lint         # prettier
 ANTHROPIC_API_KEY=... pnpm generate --weeks 1-13 --reserves 2 --quiet
 ```
 
-See `scripts/generate-puzzles.ts` for options (`--replace`, `--dry-run`, `--language`).
+See `scripts/generate-puzzles.ts` for options (`--replace`, `--dry-run`, `--language`). `--weeks`
+takes round numbers, so with the December doors on, rounds 12–24 are the doors.
+
+The December doors are pre-made and shipped in `scripts/daily-puzzles.txt` (base64-encoded JSON,
+to avoid accidental spoilers rather than to hide anything). Load them with
+`pnpm load:daily [--dry-run]`; see `docs/DEPLOY.md`. To preview the doors locally without seeing
+the real puzzles, seed sample puzzles into rounds 12–24 (`pnpm seed:sample 12`, …) and set
+`NOW_OVERRIDE` to a December date.
 
 ## CI
 

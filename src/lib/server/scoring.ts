@@ -4,8 +4,11 @@
 /** Placement points for 1st..7th. Places beyond the table still earn the last value. */
 export const POINTS = [10, 7, 5, 4, 3, 2, 1];
 
-/** How many of each player's worst weeks are dropped from the season total. */
+/** How many of each player's worst rounds are dropped from the season total. */
 export const DROP_WORST = 2;
+
+/** A daily December challenge is worth half a weekly puzzle. */
+export const DAILY_WEIGHT = 0.5;
 
 export interface WeekResult {
 	playerId: number;
@@ -54,9 +57,12 @@ export function rankWeek(results: WeekResult[]): Placement[] {
 }
 
 export interface SeasonWeek {
+	/** Round number (weeks first, then days). */
 	week: number;
 	voided: boolean;
 	results: WeekResult[];
+	/** Multiplier for the placement points; 1 for weeks, DAILY_WEIGHT for days. */
+	weight?: number;
 }
 
 export interface PlayerWeek {
@@ -77,16 +83,19 @@ export interface Standing {
 }
 
 /**
- * Season standings over the revealed weeks.
+ * Season standings over the revealed rounds (weeks and days; "week" below).
  *
  * Each player's season total is the sum of their best `seasonWeeks - voided - DROP_WORST`
- * weeks. Until a player has more weeks than that, every week counts, so the
- * drop only bites at the end of the season. A missed week is worth 0 points.
+ * rounds, where `seasonWeeks` is the number of rounds in the season. A round's
+ * points are its placement points times its weight. Until a player has more
+ * rounds than that, every round counts, so the drop only bites at the end of the
+ * season. A missed round is worth 0 points.
  *
- * Tiebreakers (most weekly wins, then best single week) use counted weeks only.
+ * Tiebreakers (most round wins, then best single round) use counted rounds only.
  *
- * Pass only weeks past their open phase: including the open week would leak
- * results while people are still playing.
+ * Pass only rounds past their open phase, or (for a viewer who has finished an
+ * open round) its finished attempts only: anything else leaks results while
+ * people are still playing.
  */
 export function seasonStandings(weeks: SeasonWeek[], seasonWeeks: number): Standing[] {
 	const active = weeks.filter((w) => !w.voided).sort((a, b) => a.week - b.week);
@@ -97,8 +106,9 @@ export function seasonStandings(weeks: SeasonWeek[], seasonWeeks: number): Stand
 	const playerIds = new Set<number>();
 	for (const w of active) {
 		const byPlayer = new Map<number, Placement>();
+		const weight = w.weight ?? 1;
 		for (const p of rankWeek(w.results)) {
-			byPlayer.set(p.playerId, p);
+			byPlayer.set(p.playerId, { ...p, points: p.points * weight });
 			playerIds.add(p.playerId);
 		}
 		placements.set(w.week, byPlayer);

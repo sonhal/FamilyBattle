@@ -1,6 +1,6 @@
 import type { Repo } from './repo';
-import { currentWeek, phaseOf, revealedWeeks, type Season } from './schedule';
-import { seasonStandings, type SeasonWeek, type WeekResult } from './scoring';
+import { isDay, phaseOf, revealedWeeks, totalRounds, type Season } from './schedule';
+import { DAILY_WEIGHT, seasonStandings, type SeasonWeek, type WeekResult } from './scoring';
 
 // Bridges stored attempts to the pure scoring functions.
 
@@ -24,52 +24,77 @@ export function weekResults(
 		}));
 }
 
-/** Only weeks past their open phase are included, so standings never leak an open week. */
+export function roundWeight(season: Season, round: number): number {
+	return isDay(season, round) ? DAILY_WEIGHT : 1;
+}
+
+/** Only rounds past their open phase are included, so standings never leak an open round. */
 export function revealedSeasonWeeks(repo: Repo, season: Season, now: Date): SeasonWeek[] {
 	const weeks: SeasonWeek[] = [];
 	for (const week of revealedWeeks(season, now)) {
 		const puzzle = repo.puzzleForWeek(week);
 		if (!puzzle) continue;
-		weeks.push({ week, voided: puzzle.status === 'voided', results: weekResults(repo, puzzle.id) });
+		weeks.push({
+			week,
+			voided: puzzle.status === 'voided',
+			results: weekResults(repo, puzzle.id),
+			weight: roundWeight(season, week)
+		});
 	}
 	return weeks;
 }
 
 export function standingsAt(repo: Repo, season: Season, now: Date) {
-	return seasonStandings(revealedSeasonWeeks(repo, season, now), season.weeks);
+	return seasonStandings(revealedSeasonWeeks(repo, season, now), totalRounds(season));
 }
 
 /**
- * The week that is open right now, if `playerId` has finished it; otherwise null.
+ * Round `round` if it is open right now and `playerId` has finished it; otherwise null.
  *
  * Finished players see a provisional ranking while others are still playing.
  * Only finished attempts take part: someone who is mid-game shows up as
  * playing, never with their partial score. Answers are not part of this.
  */
-export function liveWeek(repo: Repo, season: Season, now: Date, playerId: number) {
-	const week = currentWeek(season, now);
-	if (week === null || phaseOf(season, week, now) !== 'open') return null;
-	const puzzle = repo.puzzleForWeek(week);
+export function liveRound(repo: Repo, season: Season, now: Date, playerId: number, round: number) {
+	if (round < 1 || round > totalRounds(season)) return null;
+	if (phaseOf(season, round, now) !== 'open') return null;
+	const puzzle = repo.puzzleForWeek(round);
 	if (!puzzle) return null;
 	const mine = repo.attempt(puzzle.id, playerId);
 	if (!mine?.finishedAt) return null;
-	return { week, puzzle };
+	return { week: round, puzzle };
 }
 
-/** Revealed weeks, plus the open week (finished attempts only) when the viewer has finished it. */
+/** Every open round (the current week, or any unlocked day) the viewer has finished. */
+export function liveRounds(repo: Repo, season: Season, now: Date, playerId: number) {
+	const out: NonNullable<ReturnType<typeof liveRound>>[] = [];
+	for (let r = 1; r <= totalRounds(season); r++) {
+		const live = liveRound(repo, season, now, playerId, r);
+		if (live) out.push(live);
+	}
+	return out;
+}
+
+/**
+ * Revealed rounds, plus each open round the viewer has finished (finished
+ * attempts only). Someone who hasn't finished a round sees nothing of it.
+ */
 export function seasonWeeksFor(
 	repo: Repo,
 	season: Season,
 	now: Date,
 	playerId: number
-): { weeks: SeasonWeek[]; liveWeek: number | null } {
+): { weeks: SeasonWeek[]; liveWeeks: number[] } {
 	const weeks = revealedSeasonWeeks(repo, season, now);
-	const live = liveWeek(repo, season, now, playerId);
-	if (!live) return { weeks, liveWeek: null };
-	weeks.push({
-		week: live.week,
-		voided: live.puzzle.status === 'voided',
-		results: weekResults(repo, live.puzzle.id, { finishedOnly: true })
-	});
-	return { weeks, liveWeek: live.week };
+	const live = liveRounds(repo, season, now, playerId);
+	for (const l of live) {
+		weeks.push({
+			week: l.week,
+			voided: l.puzzle.status === 'voided',
+			results: weekResults(repo, l.puzzle.id, { finishedOnly: true }),
+			weight: roundWeight(season, l.week)
+		});
+	}
+	weeks.sort((a, b) => a.week - b.week);
+	return { weeks, liveWeeks: live.map((l) => l.week) };
 }

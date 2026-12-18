@@ -10,17 +10,20 @@
 
 <h1>Stilling</h1>
 
-{#if data.liveWeek !== null}
+{#if data.liveCount > 0}
 	<p class="muted live-note">
-		Inkluderer foreløpige resultater for <a href="/uke/{data.liveWeek}">uke {data.liveWeek}</a>, som
-		fortsatt er åpen. Bare de som er ferdige er med, så stillingen kan endre seg.
+		Inkluderer foreløpige resultater for {data.liveCount === 1
+			? 'en runde'
+			: `${data.liveCount} runder`}
+		du har spilt som fortsatt er åpne (merket med *). Bare de som er ferdige er med, så stillingen kan
+		endre seg.
 	</p>
 {/if}
 
 {#if data.standings.length === 0}
 	<p class="muted">
-		Ingen resultater ennå. Stillingen oppdateres når en uke stenger torsdag, eller med en gang du
-		har spilt ukens oppgave.
+		Ingen resultater ennå. Stillingen oppdateres når en runde stenger, eller med en gang du har
+		spilt den.
 	</p>
 {:else}
 	<ol class="standings">
@@ -35,16 +38,15 @@
 				<div class="weeks">
 					{#each row.weeks as w (w.week)}
 						<a
-							href="/uke/{w.week}"
+							href={w.path}
 							class="chip"
+							class:day={w.isDay}
 							class:dropped={!w.counted}
 							class:missed={w.place === null}
-							class:live={w.week === data.liveWeek}
-							title="Uke {w.week}{w.week === data.liveWeek ? ' (foreløpig)' : ''}{w.counted
-								? ''
-								: ' (strøket)'}"
+							class:live={w.live}
+							title="{w.label}{w.live ? ' (foreløpig)' : ''}{w.counted ? '' : ' (strøket)'}"
 						>
-							<span class="wk">U{w.week}{w.week === data.liveWeek ? '*' : ''}</span>
+							<span class="wk">{w.short}{w.live ? '*' : ''}</span>
 							{formatPoints(w.points)}
 						</a>
 					{/each}
@@ -56,30 +58,31 @@
 
 <section class="rules muted">
 	<p>
-		Plasspoeng hver uke: 10, 7, 5, 4, 3, 2, 1. Likt resultat deler poengene. En uke du ikke spiller
-		gir 0.
+		Plasspoeng hver uke: {data.points.join(', ')}. Hver luke i julekalenderen gir halvparten:
+		{data.dailyPoints.map(formatPoints).join(', ')}. Likt resultat deler poengene. En runde du ikke
+		spiller gir 0.
 	</p>
 	<p>
-		Bare de {data.countedWeeks} beste ukene av {data.seasonWeeks} teller. Før du har spilt flere uker
-		enn det, teller alle. Strøkne uker er gjennomstreket. Ved likt totalt avgjør flest seire, deretter
-		beste enkeltuke, blant ukene som teller.
+		Bare de {data.countedRounds} beste rundene av {data.rounds} ({data.weeks} uker og {data.days} luker)
+		teller. Før du har spilt flere runder enn det, teller alle. Strøkne runder er gjennomstreket. Ved
+		likt totalt avgjør flest seire, deretter beste enkeltrunde, blant rundene som teller.
 	</p>
-	{#if data.weeks.some((w) => w.voided)}
+	{#if data.revealed.some((w) => w.voided)}
 		<p>
-			Annullerte uker:
-			{data.weeks
+			Annullert:
+			{data.revealed
 				.filter((w) => w.voided)
-				.map((w) => w.week)
+				.map((w) => w.label)
 				.join(', ')}.
 		</p>
 	{/if}
 </section>
 
-{#if data.weeks.length > 0}
-	<h2>Uker</h2>
+{#if data.revealed.length > 0}
+	<h2>Runder</h2>
 	<ul class="weeklist">
-		{#each data.weeks as w (w.week)}
-			<li><a href="/uke/{w.week}">Uke {w.week}{w.voided ? ' (annullert)' : ''}</a></li>
+		{#each data.revealed as w (w.week)}
+			<li><a href={w.path}>{w.label}{w.voided ? ' (annullert)' : ''}</a></li>
 		{/each}
 	</ul>
 {/if}
@@ -103,6 +106,7 @@
 	}
 
 	.standings li {
+		background: var(--card);
 		display: grid;
 		grid-template-columns: 2.2em 1fr auto;
 		grid-template-areas:
@@ -111,15 +115,17 @@
 		gap: 6px 8px;
 		padding: 10px 12px;
 		border: 1px solid var(--border);
-		border-radius: 8px;
+		border-radius: 12px;
 	}
 
 	.standings li.me {
-		border-color: var(--fg);
+		border-color: var(--accent);
+		box-shadow: 0 0 0 1px var(--accent);
 	}
 
 	.place {
 		grid-area: place;
+		font-family: var(--display);
 		font-weight: 800;
 		font-size: 1.1rem;
 	}
@@ -156,6 +162,10 @@
 		text-decoration: none;
 	}
 
+	.chip.day {
+		background: var(--note);
+	}
+
 	.chip .wk {
 		color: var(--muted);
 		font-weight: 400;
@@ -167,10 +177,6 @@
 
 	.chip.live {
 		outline: 1px dashed var(--muted);
-	}
-
-	.live-note a {
-		color: inherit;
 	}
 
 	.chip.dropped {
@@ -189,6 +195,7 @@
 
 	.weeklist {
 		padding-left: 20px;
+		columns: 2;
 	}
 
 	.weeklist a {

@@ -12,8 +12,14 @@
 		board,
 		form,
 		closesAt,
-		week
-	}: { board: BoardView; form: FormResult; closesAt: string; week: number } = $props();
+		resultsPath = null
+	}: {
+		board: BoardView;
+		form: FormResult;
+		closesAt: string;
+		/** Link to the live results; null when they are shown below the board. */
+		resultsPath?: string | null;
+	} = $props();
 
 	let selected = $state<string[]>([]);
 	let localOrder = $state<string[] | null>(null);
@@ -71,19 +77,21 @@
 
 {#if board.finished}
 	<section class="done">
-		<h2>{board.revealed.length === 0 ? 'Løst!' : 'Bedre lykke neste uke!'}</h2>
+		<h2>{board.revealed.length === 0 ? 'Løst!' : 'Bedre lykke neste gang!'}</h2>
 		{#each board.revealed as g (g.category)}
 			<GroupRow group={g} />
 		{/each}
 		{#if board.grid}
 			<div class="emoji"><GuessGrid grid={board.grid} label="Dine gjetninger" /></div>
 		{/if}
-		<p><a class="results" href="/uke/{week}">Se resultatene så langt</a></p>
-		<p class="muted">
-			Listen oppdateres etter hvert som andre blir ferdige. Svarene og den endelige listen kommer <LocalTime
-				iso={closesAt}
-			/>.
-		</p>
+		{#if resultsPath}
+			<p><a class="results" href={resultsPath}>Se resultatene så langt</a></p>
+			<p class="muted">
+				Listen oppdateres etter hvert som andre blir ferdige. Den endelige listen kommer <LocalTime
+					iso={closesAt}
+				/>.
+			</p>
+		{/if}
 	</section>
 {:else}
 	<div class="mistakes">
@@ -138,9 +146,10 @@
 		aspect-ratio: 1 / 0.8;
 		min-width: 0;
 		padding: 4px;
-		border: none;
-		border-radius: 8px;
+		border: 1px solid var(--tile-edge);
+		border-radius: 10px;
 		background: var(--tile);
+		box-shadow: 0 2px 0 var(--tile-edge);
 		color: var(--fg);
 		font-weight: 700;
 		font-size: clamp(0.62rem, 3.2vw, 0.95rem);
@@ -165,6 +174,8 @@
 
 	.tile.selected {
 		background: var(--tile-selected);
+		border-color: var(--tile-selected);
+		box-shadow: 0 2px 0 rgb(0 0 0 / 0.25);
 		color: var(--tile-selected-fg);
 	}
 
@@ -219,6 +230,7 @@
 
 	.actions .primary {
 		background: var(--accent);
+		border-color: var(--accent);
 		color: var(--accent-fg);
 	}
 

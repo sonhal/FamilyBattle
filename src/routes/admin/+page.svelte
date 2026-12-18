@@ -25,7 +25,7 @@
 	{#each data.weeks as w (w.week)}
 		<li class:voided={w.status === 'voided'}>
 			<div class="head">
-				<strong>Uke {w.week}</strong>
+				<a href={w.path}><strong>{w.label}</strong></a>
 				<span class="phase">{phaseLabel[w.phase]}</span>
 				{#if !w.hasPuzzle}
 					<span class="warn">Mangler oppgave</span>
@@ -54,7 +54,7 @@
 						maxlength="500"
 						required
 						placeholder="Begrunnelse, f.eks. «Løper passet i to grupper»"
-						aria-label="Begrunnelse for uke {w.week}"
+						aria-label="Begrunnelse for {w.label}"
 					/>
 					<button class="danger">Annuller</button>
 				</form>
@@ -70,6 +70,11 @@
 <style>
 	h1 {
 		margin: 8px 0;
+	}
+
+	.head a {
+		color: inherit;
+		text-decoration: none;
 	}
 
 	.muted {
