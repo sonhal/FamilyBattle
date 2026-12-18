@@ -1,0 +1,173 @@
+import { error } from '@sveltejs/kit';
+import { now } from './config';
+import { applyGuess, guessGrid } from './game';
+import { repo, season } from './index';
+import { createRateLimiter } from './rate-limit';
+import { liveRound, solveMs, weekResults } from './results';
+import { closesAt, isDay, phaseOf, reviewStartsAt, roundLabel, roundPath } from './schedule';
+import { DAILY_WEIGHT, rankWeek } from './scoring';
+import { boardView } from './views';
+
+// Play, live results, final results and voting for one round (a week or a
+// day), shared by `/`, `/uke/[n]` and `/dag/[d]`. Page data is built here and
+// in views.ts only, so answers never leave the server before they should.
+
+const guessLimiter = createRateLimiter(10, 10_000);
+
+export function roundMeta(round: number) {
+	const label = roundLabel(season, round);
+	return {
+		round,
+		title: label.title,
+		date: label.date,
+		path: roundPath(season, round),
+		isDay: isDay(season, round),
+		closesAt: reviewStartsAt(season, round).toISO()!,
+		nextOpensAt: closesAt(season, round).toISO()!
+	};
+}
+
+/** The player's view of a round that is open for play. */
+export function playState(round: number, playerId: number) {
+	const puzzle = repo.puzzleForWeek(round);
+	if (!puzzle) return { state: 'missing' as const };
+	const playedCount = repo.countAttempts(puzzle.id);
+	// Everyone who has logged in, so players who haven't started yet show as missing.
+	const playerCount = repo.countPlayers();
+	const attempt = repo.attempt(puzzle.id, playerId);
+	if (!attempt) return { state: 'not_started' as const, playedCount, playerCount };
+	return {
+		state: 'playing' as const,
+		playedCount,
+		playerCount,
+		board: boardView(puzzle.groups, attempt, `${playerId}:${puzzle.id}`)
+	};
+}
+
+function openPuzzle(round: number | null) {
+	if (round === null || phaseOf(season, round, now()) !== 'open') return null;
+	return repo.puzzleForWeek(round);
+}
+
+export function startRound(round: number | null, playerId: number) {
+	const puzzle = openPuzzle(round);
+	if (!puzzle) return { ok: false as const, status: 409, message: 'Denne oppgaven er ikke åpen.' };
+	repo.startAttempt(puzzle.id, playerId, now());
+	return { ok: true as const };
+}
+
+export function guessRound(round: number | null, playerId: number, words: FormDataEntryValue[]) {
+	if (!guessLimiter(String(playerId))) {
+		return { ok: false as const, status: 429, message: 'Rolig litt.' };
+	}
+	const puzzle = openPuzzle(round);
+	if (!puzzle) return { ok: false as const, status: 409, message: 'Denne oppgaven er stengt.' };
+
+	// better-sqlite3 transactions are synchronous, so two quick taps on
+	// Submit are applied one after the other, never interleaved.
+	const outcome = repo.db.transaction(() => {
+		const attempt = repo.attempt(puzzle.id, playerId);
+		if (!attempt) return { kind: 'invalid' as const, reason: 'Start oppgaven først.' };
+		const out = applyGuess(puzzle.groups, attempt, words, now());
+		if (out.kind === 'scored') repo.saveAttempt(attempt.id, out.state);
+		if (out.kind === 'already_guessed') repo.bumpSubmissions(attempt.id);
+		return out;
+	})();
+
+	if (outcome.kind === 'invalid')
+		return { ok: false as const, status: 400, message: outcome.reason };
+	if (outcome.kind === 'already_guessed') return { ok: true as const, result: 'already_guessed' };
+	return { ok: true as const, result: outcome.verdict };
+}
+
+function ranking(
+	puzzle: NonNullable<ReturnType<typeof repo.puzzleForWeek>>,
+	viewerId: number,
+	finishedOnly: boolean,
+	weight: number
+) {
+	const names = new Map(repo.players().map((p) => [p.id, p.displayName]));
+	const attempts = new Map(repo.attemptsForPuzzle(puzzle.id).map((a) => [a.playerId, a]));
+	return rankWeek(weekResults(repo, puzzle.id, { finishedOnly })).map((p) => {
+		const a = attempts.get(p.playerId)!;
+		return {
+			name: names.get(p.playerId) ?? '?',
+			isMe: p.playerId === viewerId,
+			place: p.place,
+			points: p.points * weight,
+			groupsSolved: p.groupsSolved,
+			mistakes: p.mistakes,
+			solveMs: solveMs(a),
+			grid: guessGrid(puzzle.groups, a.guesses)
+		};
+	});
+}
+
+/**
+ * While a round is open, a player who has finished it sees a provisional
+ * ranking of everyone else who has finished. No answers, no votes, and
+ * unfinished attempts appear only as "playing", without their progress.
+ * Returns null for anyone who hasn't finished the round.
+ */
+export function liveResults(round: number, playerId: number) {
+	const live = liveRound(repo, season, now(), playerId, round);
+	if (!live) return null;
+	const { puzzle } = live;
+	const names = new Map(repo.players().map((p) => [p.id, p.displayName]));
+	const playing = repo
+		.attemptsForPuzzle(puzzle.id)
+		.filter((a) => a.finishedAt === null)
+		.map((a) => names.get(a.playerId) ?? '?')
+		.sort((a, b) => a.localeCompare(b, 'nb'));
+
+	return {
+		live: true as const,
+		...roundMeta(round),
+		voided: puzzle.status === 'voided',
+		ranking: ranking(puzzle, playerId, true, isDay(season, round) ? DAILY_WEIGHT : 1),
+		playing,
+		revealsAt: reviewStartsAt(season, round).toISO()!
+	};
+}
+
+/** Answers, final ranking and voting, once play has closed for everyone. */
+export function finalResults(round: number, playerId: number) {
+	const phase = phaseOf(season, round, now());
+	// Answers stay hidden until play has closed for everyone.
+	if (phase === 'upcoming' || phase === 'open') error(404, 'Resultatene er ikke klare ennå.');
+	const puzzle = repo.puzzleForWeek(round);
+	if (!puzzle) error(404, 'Ingen oppgave denne runden.');
+	const played = repo.attempt(puzzle.id, playerId) !== null;
+	return {
+		live: false as const,
+		...roundMeta(round),
+		groups: puzzle.groups,
+		voided: puzzle.status === 'voided',
+		ranking: ranking(puzzle, playerId, false, isDay(season, round) ? DAILY_WEIGHT : 1),
+		vote: {
+			open: phase === 'review',
+			allowed: phase === 'review' && played,
+			played,
+			mine: repo.vote(puzzle.id, playerId),
+			locksAt: closesAt(season, round).toISO()!
+		}
+	};
+}
+
+export function voteRound(round: number, playerId: number, value: FormDataEntryValue | null) {
+	const phase = phaseOf(season, round, now());
+	const puzzle = repo.puzzleForWeek(round);
+	if (!puzzle || phase === 'upcoming' || phase === 'open') {
+		return { ok: false as const, status: 404, message: 'Resultatene er ikke klare ennå.' };
+	}
+	if (phase !== 'review')
+		return { ok: false as const, status: 409, message: 'Avstemningen er stengt.' };
+	if (!repo.attempt(puzzle.id, playerId)) {
+		return { ok: false as const, status: 403, message: 'Bare de som har spilt kan stemme.' };
+	}
+	if (value !== 'bad' && value !== 'fine') {
+		return { ok: false as const, status: 400, message: 'Ugyldig stemme.' };
+	}
+	repo.setVote(puzzle.id, playerId, value === 'bad', now());
+	return { ok: true as const };
+}

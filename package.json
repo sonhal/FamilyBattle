@@ -16,6 +16,7 @@
 		"format": "prettier --write .",
 		"generate": "tsx scripts/generate-puzzles.ts",
 		"seed:sample": "tsx scripts/seed-sample.ts",
+		"load:daily": "tsx scripts/load-daily.ts",
 		"start": "node build",
 		"sql": "tsx scripts/sql.ts",
 		"backup": "tsx scripts/backup.ts"

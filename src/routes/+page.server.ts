@@ -1,89 +1,132 @@
 import { fail } from '@sveltejs/kit';
 import { repo, season } from '#lib/server/index.ts';
 import { now } from '#lib/server/config.ts';
-import { applyGuess } from '#lib/server/game.ts';
-import { createRateLimiter } from '#lib/server/rate-limit.ts';
-import { closesAt, currentWeek, opensAt, phaseOf, reviewStartsAt } from '#lib/server/schedule.ts';
-import { boardView } from '#lib/server/views.ts';
+import { standingsAt } from '#lib/server/results.ts';
+import { guessRound, playState, roundMeta, startRound } from '#lib/server/rounds.ts';
+import {
+	challengesLeft,
+	currentWeek,
+	dailyPeriod,
+	finaleAt,
+	newYearAt,
+	opensAt,
+	phaseOf,
+	roundOfDay,
+	today
+} from '#lib/server/schedule.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-const guessLimiter = createRateLimiter(10, 10_000);
+/** How long before the first door the December countdown appears on the front page. */
+const TEASER_DAYS = 14;
 
-export const load: PageServerLoad = ({ locals }) => {
-	const t = now();
+function weekly(t: Date, playerId: number) {
 	const week = currentWeek(season, t);
-
 	if (week === null) {
 		const beforeSeason = t < opensAt(season, 1).toJSDate();
 		return beforeSeason
 			? { state: 'before' as const, opensAt: opensAt(season, 1).toISO()! }
 			: { state: 'over' as const };
 	}
+	const base = { week, weeks: season.weeks, ...roundMeta(week) };
+	if (phaseOf(season, week, t) !== 'open') {
+		return {
+			...base,
+			state: repo.puzzleForWeek(week) ? ('review' as const) : ('missing' as const)
+		};
+	}
+	return { ...base, ...playState(week, playerId) };
+}
 
-	const phase = phaseOf(season, week, t);
-	const puzzle = repo.puzzleForWeek(week);
-	const base = {
-		week,
-		weeks: season.weeks,
-		closesAt: reviewStartsAt(season, week).toISO()!,
-		nextOpensAt: closesAt(season, week).toISO()!
-	};
+type DoorStatus = 'locked' | 'missing' | 'open' | 'started' | 'done' | 'revealed';
 
-	if (!puzzle) return { ...base, state: 'missing' as const };
-	if (phase !== 'open') return { ...base, state: 'review' as const };
+/** The December calendar: one door per daily challenge, from this player's point of view. */
+function december(t: Date, playerId: number) {
+	const daily = season.daily!;
+	const period = dailyPeriod(season, t)!;
+	const todayDay = today(season, t);
 
-	const playedCount = repo.countAttempts(puzzle.id);
-	// Everyone who has logged in, so players who haven't started yet show as missing.
-	const playerCount = repo.countPlayers();
-	const attempt = repo.attempt(puzzle.id, locals.player.id);
-	if (!attempt) return { ...base, state: 'not_started' as const, playedCount, playerCount };
+	const doors = Array.from({ length: daily.days }, (_, i) => {
+		const day = i + 1;
+		const round = roundOfDay(season, day);
+		const phase = phaseOf(season, round, t);
+		const opens = opensAt(season, round).setLocale('nb');
+		const puzzle = phase === 'upcoming' ? null : repo.puzzleForWeek(round);
+		const attempt = puzzle ? repo.attempt(puzzle.id, playerId) : null;
+		let status: DoorStatus;
+		if (phase === 'upcoming') status = 'locked';
+		else if (!puzzle) status = 'missing';
+		else if (phase !== 'open') status = 'revealed';
+		else if (!attempt) status = 'open';
+		else status = attempt.finishedAt ? 'done' : 'started';
+		return {
+			day,
+			date: opens.toFormat('d.'),
+			weekday: opens.toFormat('ccc').replace('.', ''),
+			path: `/dag/${day}`,
+			status,
+			isToday: day === todayDay,
+			solved: attempt?.finishedAt ? attempt.groupsSolved : null
+		};
+	});
+
+	const todayDoor = todayDay ? doors[todayDay - 1] : null;
+	const todayCounts =
+		todayDay && todayDoor?.status !== 'missing'
+			? (() => {
+					const s = playState(roundOfDay(season, todayDay), playerId);
+					return s.state === 'missing' ? null : { played: s.playedCount, of: s.playerCount };
+				})()
+			: null;
+
+	const names = new Map(repo.players().map((p) => [p.id, p.displayName]));
+	const podium =
+		period === 'after'
+			? standingsAt(repo, season, t)
+					.filter((s) => s.place <= 3)
+					.map((s) => ({ name: names.get(s.playerId) ?? '?', place: s.place, total: s.total }))
+			: [];
 
 	return {
-		...base,
-		state: 'playing' as const,
-		playedCount,
-		playerCount,
-		board: boardView(puzzle.groups, attempt, `${locals.player.id}:${puzzle.id}`)
+		period,
+		left: challengesLeft(season, t),
+		total: daily.days,
+		firstDay: opensAt(season, roundOfDay(season, 1)).setLocale('nb').toFormat('cccc d. MMMM'),
+		finaleAt: finaleAt(season)!.toISO()!,
+		newYearAt: newYearAt(season)!.toISO()!,
+		doors,
+		today: todayDoor,
+		todayCounts,
+		catchUp: doors.filter((d) => !d.isToday && (d.status === 'open' || d.status === 'started'))
+			.length,
+		podium
+	};
+}
+
+export const load: PageServerLoad = ({ locals }) => {
+	const t = now();
+	const playerId = locals.player.id;
+	const period = dailyPeriod(season, t);
+	const teaserFrom = season.daily
+		? opensAt(season, roundOfDay(season, 1)).minus({ days: TEASER_DAYS }).toJSDate()
+		: null;
+	const showDecember = period !== null && (period !== 'before' || t >= teaserFrom!);
+	return {
+		weekly: weekly(t, playerId),
+		december: showDecember ? december(t, playerId) : null
 	};
 };
 
-/** The open puzzle, or null if nothing can be played right now. */
-function openPuzzle() {
-	const t = now();
-	const week = currentWeek(season, t);
-	if (week === null || phaseOf(season, week, t) !== 'open') return null;
-	return repo.puzzleForWeek(week);
-}
-
+// Play actions for the weekly puzzle; the daily doors have their own on /dag/[d].
 export const actions: Actions = {
 	start: ({ locals }) => {
-		const puzzle = openPuzzle();
-		if (!puzzle) return fail(409, { message: 'Denne oppgaven er ikke åpen.' });
-		repo.startAttempt(puzzle.id, locals.player.id, now());
+		const out = startRound(currentWeek(season, now()), locals.player.id);
+		if (!out.ok) return fail(out.status, { message: out.message });
 	},
 
 	guess: async ({ locals, request }) => {
-		if (!guessLimiter(String(locals.player.id))) {
-			return fail(429, { message: 'Rolig litt.' });
-		}
 		const words = (await request.formData()).getAll('word');
-
-		const puzzle = openPuzzle();
-		if (!puzzle) return fail(409, { message: 'Denne oppgaven er stengt.' });
-
-		// better-sqlite3 transactions are synchronous, so two quick taps on
-		// Submit are applied one after the other, never interleaved.
-		const outcome = repo.db.transaction(() => {
-			const attempt = repo.attempt(puzzle.id, locals.player.id);
-			if (!attempt) return { kind: 'invalid' as const, reason: 'Start oppgaven først.' };
-			const out = applyGuess(puzzle.groups, attempt, words, now());
-			if (out.kind === 'scored') repo.saveAttempt(attempt.id, out.state);
-			if (out.kind === 'already_guessed') repo.bumpSubmissions(attempt.id);
-			return out;
-		})();
-
-		if (outcome.kind === 'invalid') return fail(400, { message: outcome.reason });
-		if (outcome.kind === 'already_guessed') return { result: 'already_guessed' as const };
-		return { result: outcome.verdict };
+		const out = guessRound(currentWeek(season, now()), locals.player.id, words);
+		if (!out.ok) return fail(out.status, { message: out.message });
+		return { result: out.result };
 	}
 };

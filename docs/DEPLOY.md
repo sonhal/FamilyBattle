@@ -127,6 +127,24 @@ ANTHROPIC_API_KEY=sk-ant-... docker compose run --rm tools generate --weeks 2-13
 - See what exists without revealing answers:
   `docker compose run --rm tools sql "SELECT id, week, status FROM puzzles"`
 
+### December doors (pre-made)
+
+The 13 daily December puzzles (Dec 19–31) are not generated on the server: they ship with the
+release in `scripts/daily-puzzles.txt` (base64, so nobody reads them by accident), plus two
+spares. Load them once, **before 00:00 on Dec 19 (Oslo)**:
+
+```sh
+docker compose run --rm tools load:daily --dry-run   # prints the plan, changes nothing
+docker compose run --rm tools load:daily
+```
+
+- Doors are rounds 12–24 in `puzzles.week`, after the 11 weeks that were played. The unplayed
+  generated puzzles for weeks 12 and 13 move to the reserves (`week` = NULL).
+- It refuses to touch a round anyone has played, skips a candidate whose words or categories were
+  used in an earlier week (falling back to the spares), and prints no words. Running it again
+  is a no-op.
+- Check: `SELECT week, status FROM puzzles WHERE week > 11` should list rounds 12–24.
+
 ## 6. Caddy site (on the host)
 
 Add this to the host's Caddyfile. Copy the Authelia address and `uri` from the existing
@@ -235,5 +253,5 @@ curl -s http://127.0.0.1:7080/healthz        # ok vX.Y.Z
 | --------------------------- | ------------------------------------------------------------------------------------------- |
 | Logs                        | `docker compose logs -f familybattle`                                                       |
 | Inspect data                | `docker compose run --rm tools sql "SELECT * FROM players"`                                 |
-| Void or restore a week      | `https://battle.example.com/admin` (members of `familybattle-admin`), after play has closed |
+| Void or restore a round     | `https://battle.example.com/admin` (members of `familybattle-admin`), after play has closed |
 | Regenerate an unplayed week | `ANTHROPIC_API_KEY=... docker compose run --rm tools generate --replace N --quiet`          |

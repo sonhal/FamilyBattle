@@ -1,5 +1,6 @@
 <script lang="ts">
 	import GroupRow from '#lib/components/GroupRow.svelte';
+	import { formatPoints } from '#lib/format.ts';
 
 	let { data } = $props();
 </script>
@@ -13,7 +14,7 @@
 <section>
 	<h2>Slik spiller du</h2>
 	<p>
-		Hver uke får du 16 ord. De hører sammen i fire skjulte grupper på fire ord. Velg fire ord du
+		Hver oppgave har 16 ord. De hører sammen i fire skjulte grupper på fire ord. Velg fire ord du
 		tror hører sammen, og trykk Send. Treffer du, legger gruppen seg fast med navnet sitt.
 	</p>
 	<div class="example">
@@ -34,51 +35,65 @@
 		<li>«Én unna» betyr at tre av de fire ordene hører sammen.</li>
 		<li>Gjetter du det samme to ganger, teller det ikke som feil.</li>
 		<li>
-			Du har <strong>ett forsøk</strong> per uke. Klokka starter når du trykker Start, og brukes bare
+			Du har <strong>ett forsøk</strong> per oppgave. Klokka starter når du trykker Start, og brukes bare
 			ved likt resultat.
 		</li>
 	</ul>
 </section>
 
+{#if data.daily}
+	<section>
+		<h2>Julekalenderen</h2>
+		<p>
+			Fra {data.daily.firstDay} til {data.daily.lastDay} åpnes én luke hver dag kl. 00.00, til sammen
+			{data.daily.days} utfordringer. På forsiden teller vi ned hvor mange som er igjen til nyttår.
+		</p>
+		<ul>
+			<li>
+				Har du ikke rukket en luke? Du kan <strong>ta igjen</strong> alle åpne luker helt til
+				{data.daily.finaleDay} kl. {data.daily.finaleTime}.
+			</li>
+			<li>
+				Når du er ferdig med en luke, ser du resultatene og stillingen så langt for den luken,
+				oppdatert etter hvert som de andre blir ferdige.
+			</li>
+			<li>
+				Fasiten og de endelige resultatene for alle lukene kommer {data.daily.finaleDay} kl.
+				{data.daily.finaleTime}. Da kan du også stemme hvis du synes en oppgave var urettferdig.
+			</li>
+			<li>
+				En luke gir halvparten av ukepoengene: {data.dailyPoints.map(formatPoints).join(', ')}.
+			</li>
+		</ul>
+	</section>
+{/if}
+
 <section>
-	<h2>Uka</h2>
-	<dl class="week">
-		<dt>Søndag–onsdag</dt>
-		<dd>
-			Ukens oppgave er åpen. Spill når det passer, frem til onsdag kl. 23.59. Når du er ferdig, ser
-			du resultatene og stillingen så langt, oppdatert etter hvert som de andre blir ferdige.
-		</dd>
-		<dt>Torsdag–lørdag</dt>
-		<dd>
-			Svarene og ukens endelige resultater vises. Du kan stemme hvis du synes oppgaven var
-			urettferdig, og admin kan annullere den.
-		</dd>
-		<dt>Søndag</dt>
-		<dd>Ny oppgave.</dd>
-	</dl>
+	<h2>Ukene i høst</h2>
 	<p>
-		Plassen din avgjøres av antall grupper du fant, så færrest feil, så tiden. Plassene gir
-		{data.points.join(', ')} poeng. Likt resultat deler poengene, og en uke du ikke spiller gir 0.
+		Sesongen startet {data.seasonStart} med {data.weeks} ukesoppgaver. Hver uke var åpen søndag til onsdag,
+		og svarene kom torsdag. Plassene ga {data.points.join(', ')} poeng, og poengene fra ukene teller fortsatt
+		i stillingen.
+	</p>
+	<p>
+		Plassen din i en runde avgjøres av antall grupper du fant, så færrest feil, så tiden. Likt
+		resultat deler poengene, og en runde du ikke spiller gir 0.
 	</p>
 </section>
 
 <section>
 	<h2>Sesongen</h2>
 	<p>
-		Sesongen har {data.weeks} uker, fra {data.seasonStart}. Poengene samles i
-		<a href="/stilling">stillingen</a>, der dine {data.dropWorst} dårligste uker strykes, så én travel
-		uke ødelegger ikke alt.
+		Alle poengene, fra ukene og lukene, samles i <a href="/stilling">stillingen</a>, der dine
+		{data.dropWorst} dårligste runder strykes.
 	</p>
-	<p class="finale">
-		Siste uke stenger {data.lastPlayDay}.
-		{#if data.winnerOnNewYearsEve}
-			Spillet avsluttes nyttårsaften, {data.winnerDay}, da de siste resultatene kommer. Sesongens
-			vinner kåres under nyttårsmiddagen.
-		{:else}
-			{data.winnerDay} kommer de siste resultatene, og sesongens vinner kåres.
-		{/if}
-	</p>
-	<p class="muted">Ved likt totalt vinner den med flest ukeseire, deretter beste enkeltuke.</p>
+	{#if data.daily}
+		<p class="finale">
+			Spillet avsluttes nyttårsaften, {data.daily.finaleDay} kl. {data.daily.finaleTime}, da de
+			siste resultatene kommer. Sesongens vinner kåres under nyttårsmiddagen. 🎆
+		</p>
+	{/if}
+	<p class="muted">Ved likt totalt vinner den med flest rundeseire, deretter beste enkeltrunde.</p>
 </section>
 
 <style>
@@ -92,8 +107,7 @@
 	}
 
 	p,
-	li,
-	dd {
+	li {
 		line-height: 1.5;
 	}
 
@@ -105,15 +119,6 @@
 		display: grid;
 		gap: 8px;
 		margin: 12px 0;
-	}
-
-	.week dt {
-		font-weight: 700;
-		margin-top: 8px;
-	}
-
-	.week dd {
-		margin: 2px 0 0;
 	}
 
 	.finale {

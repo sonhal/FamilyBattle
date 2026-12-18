@@ -109,6 +109,11 @@ export function createRepo(db: Database.Database) {
 			return r.id;
 		},
 
+		/** Moves a puzzle to another round, or to the reserves with null. */
+		setPuzzleWeek(id: number, week: number | null) {
+			db.prepare('UPDATE puzzles SET week = ? WHERE id = ?').run(week, id);
+		},
+
 		deletePuzzle(id: number) {
 			db.prepare('DELETE FROM puzzles WHERE id = ?').run(id);
 		},
