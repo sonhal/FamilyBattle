@@ -6,9 +6,9 @@
  *   pnpm load:daily
  *   pnpm load:daily --allow-word-reuse   # if too few candidates pass (categories still unique)
  *
- * Unplayed puzzles already sitting in those rounds (the generated weeks 12 and
- * 13) move to the reserves. A round someone has played is never touched: the
- * script stops instead. Candidates whose words or categories were used in an
+ * A door someone has started is never touched. Any other door that doesn't hold
+ * one of the current candidates (empty, a generated week 12/13 puzzle, or an
+ * older version of the file) gets a new puzzle; its old one moves to the reserves. Candidates whose words or categories were used in an
  * earlier week are skipped in favour of the spares at the end of the file.
  *
  * Never prints a puzzle word or category: the admin plays too.
@@ -56,43 +56,52 @@ function main() {
 	const same = (a: { groups: unknown }, b: { groups: unknown }) =>
 		JSON.stringify(a.groups) === JSON.stringify(b.groups);
 
-	// Already loaded? Then there is nothing to do.
-	const inDays = all.filter((p) => p.week !== null && p.week >= first && p.week <= last);
-	if (inDays.length === days && inDays.every((p) => candidates.some((c) => same(c, p)))) {
+	// A door keeps its puzzle when someone has started it (never touched) or when the
+	// puzzle is already one of the current candidates. Every other door is filled:
+	// empty ones, and unstarted ones holding an older or generated puzzle, which move
+	// to the reserves. Nobody has seen the words of a door they haven't started.
+	const kept: { round: number; puzzle: (typeof all)[number]; played: boolean }[] = [];
+	const toReserve: typeof all = [];
+	const free: number[] = [];
+	for (let round = first; round <= last; round++) {
+		const p = all.find((x) => x.week === round);
+		const played = p ? repo.countAttempts(p.id) > 0 : false;
+		if (p && (played || candidates.some((c) => same(c, p))))
+			kept.push({ round, puzzle: p, played });
+		else {
+			if (p) toReserve.push(p);
+			free.push(round);
+		}
+	}
+	const playedDoors = kept.filter((k) => k.played).map((k) => roundLabel(season, k.round).title);
+	if (playedDoors.length) console.log(`Started by someone, kept as is: ${playedDoors.join(', ')}`);
+	if (free.length === 0) {
 		console.log('Already loaded: every door has its puzzle. Nothing to do.');
 		return;
 	}
 
-	// Anything else in the door rounds must be unplayed; it moves to the reserves.
-	for (const p of inDays) {
-		const played = repo.countAttempts(p.id);
-		if (played > 0) {
-			throw new Error(
-				`${roundLabel(season, p.week!).title} (round ${p.week}) already has ${played} attempt(s); refusing to replace it.`
-			);
-		}
-	}
-
-	// Words and categories of the weeks that were played must not come back.
-	const history = all.filter((p) => p.week !== null && p.week < first);
-	const { picked, skipped } = pickPuzzles(candidates, days, {
+	// Words and categories of the weeks and the kept doors must not come back.
+	const history = [
+		...all.filter((p) => p.week !== null && p.week < first),
+		...kept.map((k) => k.puzzle)
+	];
+	const unused = candidates.filter((c) => !kept.some((k) => same(c, k.puzzle)));
+	const { picked, skipped } = pickPuzzles(unused, free.length, {
 		words: args['allow-word-reuse'] ? [] : history.flatMap((p) => p.groups.flatMap((g) => g.words)),
 		categories: history.flatMap((p) => p.groups.map((g) => g.category))
 	});
 	for (const s of skipped) {
 		console.log(`Candidate ${s.index + 1}: skipped (${s.problems} problem(s), details hidden)`);
 	}
-	if (picked.length < days) {
+	if (picked.length < free.length) {
 		throw new Error(
-			`Only ${picked.length} usable puzzles for ${days} doors. Nothing was changed.` +
+			`Only ${picked.length} usable puzzles for ${free.length} doors. Nothing was changed.` +
 				(args['allow-word-reuse'] ? '' : ' Try again with --allow-word-reuse.')
 		);
 	}
 
-	const toReserve = inDays.filter((p) => !candidates.some((c) => same(c, p)));
-	const toDelete = inDays.filter((p) => candidates.some((c) => same(c, p)));
 	console.log(
-		`Plan: ${toReserve.length} unplayed puzzle(s) to the reserves, ${toDelete.length} earlier copies replaced, ${days} doors filled.`
+		`Plan: ${kept.length} door(s) kept, ${toReserve.length} unstarted puzzle(s) to the reserves, ${free.length} door(s) filled.`
 	);
 	if (args['dry-run']) {
 		console.log('Dry run: nothing was changed.');
@@ -101,10 +110,9 @@ function main() {
 
 	repo.db.transaction(() => {
 		for (const p of toReserve) repo.setPuzzleWeek(p.id, null);
-		for (const p of toDelete) repo.deletePuzzle(p.id);
-		picked.forEach((p, i) => repo.insertPuzzle(roundOfDay(season, i + 1), p));
+		free.forEach((round, i) => repo.insertPuzzle(round, picked[i]));
 	})();
-	console.log(`Loaded ${days} doors into ${config.databasePath}.`);
+	console.log(`Filled ${free.length} door(s) in ${config.databasePath}.`);
 }
 
 try {
