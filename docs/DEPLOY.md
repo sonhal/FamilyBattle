@@ -130,10 +130,13 @@ ANTHROPIC_API_KEY=sk-ant-... docker compose run --rm tools generate --weeks 2-13
 ### December doors (pre-made)
 
 The 13 daily December puzzles (Dec 19–31) are not generated on the server: they ship with the
-release in `scripts/daily-puzzles.txt` (base64, so nobody reads them by accident), plus two
-spares. Load them once, **before 00:00 on Dec 19 (Oslo)**:
+release in `scripts/daily-puzzles.txt` (base64, so nobody reads them by accident), plus eight
+spares. The app's auto-redeploy does not load them: run this once from the compose directory
+(on this VPS `/opt/stacks/ordkamp`), ideally before 00:00 on Dec 19 (Oslo). A door without a
+puzzle shows "mangler" until then; nothing is lost, since every door can be caught up.
 
 ```sh
+docker compose --profile tools pull tools             # the tools image must match the release
 docker compose run --rm tools load:daily --dry-run   # prints the plan, changes nothing
 docker compose run --rm tools load:daily
 ```
@@ -143,6 +146,8 @@ docker compose run --rm tools load:daily
 - It refuses to touch a round anyone has played, skips a candidate whose words or categories were
   used in an earlier week (falling back to the spares), and prints no words. Running it again
   is a no-op.
+- If it still reports "Only N usable puzzles", run it with `--allow-word-reuse`: a single word
+  may then repeat from an autumn week, but a category never does.
 - Check: `SELECT week, status FROM puzzles WHERE week > 11` should list rounds 12–24.
 
 ## 6. Caddy site (on the host)
