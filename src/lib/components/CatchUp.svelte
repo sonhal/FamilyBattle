@@ -4,7 +4,7 @@
 	import Board from './Board.svelte';
 
 	// Catch-up play for a round whose answers are already out for others.
-	// The answers and results appear once the player finishes or gives up.
+	// The answers and results appear only once the player has finished it.
 
 	type Play =
 		| { state: 'missing' }
@@ -51,21 +51,6 @@
 	{:else}
 		<Board board={play.board} {form} {closesAt} />
 	{/if}
-
-	<form
-		class="give-up"
-		method="POST"
-		action="?/giveUp"
-		use:enhance={({ cancel }) => {
-			const ok = confirm(
-				`Vil du se fasiten? Da er ${unit} over for deg, og den teller som tapt med 4 feil.`
-			);
-			if (!ok) cancel();
-		}}
-	>
-		<button>Vis fasit</button>
-		<span class="small">Avslutter {unit} som tapt.</span>
-	</form>
 {/if}
 
 <style>
@@ -106,24 +91,6 @@
 		color: var(--accent-fg);
 		font-size: 1rem;
 		font-weight: 700;
-		cursor: pointer;
-	}
-
-	.give-up {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 10px;
-		margin-top: 24px;
-	}
-
-	.give-up button {
-		padding: 6px 14px;
-		border-radius: 999px;
-		border: 1px solid var(--border);
-		background: transparent;
-		color: inherit;
-		font-size: 0.85rem;
 		cursor: pointer;
 	}
 </style>

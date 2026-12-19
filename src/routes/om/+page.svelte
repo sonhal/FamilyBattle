@@ -78,9 +78,8 @@
 	</p>
 	<p>
 		Gikk du glipp av en uke? Du kan fortsatt spille den fra forsiden eller stillingen. Fasiten og
-		resultatene for uka ser du først når du er ferdig, og resultatet ditt teller i stillingen som
-		vanlig. Vil du heller se fasiten med en gang, kan du trykke «Vis fasit». Da teller runden som
-		tapt med 4 feil.
+		resultatene for uka ser du først når du har spilt den ferdig, og resultatet ditt teller i
+		stillingen som vanlig.
 	</p>
 	<p>
 		Plassen din i en runde avgjøres av antall grupper du fant, så færrest feil, så tiden. Likt

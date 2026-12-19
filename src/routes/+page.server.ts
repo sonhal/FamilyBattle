@@ -2,7 +2,14 @@ import { fail } from '@sveltejs/kit';
 import { repo, season } from '#lib/server/index.ts';
 import { now } from '#lib/server/config.ts';
 import { standingsAt } from '#lib/server/results.ts';
-import { guessRound, mayReveal, playState, roundMeta, startRound } from '#lib/server/rounds.ts';
+import {
+	catchUpWeeks,
+	guessRound,
+	mayReveal,
+	playState,
+	roundMeta,
+	startRound
+} from '#lib/server/rounds.ts';
 import {
 	challengesLeft,
 	currentWeek,
@@ -35,20 +42,6 @@ function weekly(t: Date, playerId: number) {
 		return { ...base, state: 'review' as const, finished: mayReveal(week, playerId) };
 	}
 	return { ...base, ...playState(week, playerId) };
-}
-
-/** Past weeks whose answers are out but which this player hasn't finished yet. */
-function catchUpWeeks(t: Date, playerId: number) {
-	const weeks: { week: number; path: string; started: boolean }[] = [];
-	for (let week = 1; week <= season.weeks; week++) {
-		const phase = phaseOf(season, week, t);
-		if (phase !== 'review' && phase !== 'closed') continue;
-		const puzzle = repo.puzzleForWeek(week);
-		if (!puzzle || mayReveal(week, playerId)) continue;
-		const started = repo.attempt(puzzle.id, playerId) !== null;
-		weeks.push({ week, path: `/uke/${week}`, started });
-	}
-	return weeks;
 }
 
 type DoorStatus = 'locked' | 'missing' | 'open' | 'started' | 'done' | 'revealed';
@@ -127,7 +120,7 @@ export const load: PageServerLoad = ({ locals }) => {
 	const showDecember = period !== null && (period !== 'before' || t >= teaserFrom!);
 	return {
 		weekly: weekly(t, playerId),
-		catchUpWeeks: catchUpWeeks(t, playerId),
+		catchUpWeeks: catchUpWeeks(playerId),
 		december: showDecember ? december(t, playerId) : null
 	};
 };

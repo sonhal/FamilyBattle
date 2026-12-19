@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { now } from './config';
-import { applyGuess, giveUp, guessGrid } from './game';
+import { applyGuess, guessGrid } from './game';
 import { repo, season } from './index';
 import { createRateLimiter } from './rate-limit';
 import { liveRound, solveMs, weekResults } from './results';
@@ -61,14 +61,40 @@ export function isRevealed(round: number): boolean {
 }
 
 /**
- * Whether the viewer may see a revealed round's answers: once they have
- * finished it (or given up), or when the round is voided and doesn't count.
- * Otherwise they get the board, so they can still play it.
+ * Whether the viewer may see a revealed round's answers: only once they have
+ * played it to the end. Otherwise they get the board, so they can still play
+ * it. This holds for voided rounds too. (With no puzzle there is nothing to
+ * hide, and `finalResults` answers 404.)
  */
 export function mayReveal(round: number, playerId: number): boolean {
 	const puzzle = repo.puzzleForWeek(round);
-	if (!puzzle || puzzle.status === 'voided') return true;
+	if (!puzzle) return true;
 	return repo.attempt(puzzle.id, playerId)?.finishedAt != null;
+}
+
+/**
+ * Past weeks this player can still catch up: the answers are out, the week
+ * had a puzzle (weeks without one are skipped), it isn't voided, and the
+ * player hasn't finished it.
+ */
+export function catchUpWeeks(playerId: number) {
+	const weeks: { week: number; path: string; started: boolean }[] = [];
+	for (let week = 1; week <= season.weeks; week++) {
+		if (!isRevealed(week)) continue;
+		const puzzle = repo.puzzleForWeek(week);
+		if (!puzzle || puzzle.status === 'voided' || mayReveal(week, playerId)) continue;
+		const started = repo.attempt(puzzle.id, playerId) !== null;
+		weeks.push({ week, path: roundPath(season, week), started });
+	}
+	return weeks;
+}
+
+/** The nearest earlier week that had a puzzle, for the "← Uke n" link; null if none. */
+export function previousWeek(round: number): number | null {
+	for (let week = Math.min(round - 1, season.weeks); week >= 1; week--) {
+		if (repo.puzzleForWeek(week)) return week;
+	}
+	return null;
 }
 
 export function startRound(round: number | null, playerId: number) {
@@ -100,21 +126,6 @@ export function guessRound(round: number | null, playerId: number, words: FormDa
 		return { ok: false as const, status: 400, message: outcome.reason };
 	if (outcome.kind === 'already_guessed') return { ok: true as const, result: 'already_guessed' };
 	return { ok: true as const, result: outcome.verdict };
-}
-
-/**
- * "Vis fasit" on a revealed round: ends the viewer's attempt as lost (starting
- * one if needed) so the answers can be shown. Not while the round is open,
- * when the answers are still secret for everyone.
- */
-export function giveUpRound(round: number, playerId: number) {
-	const puzzle = isRevealed(round) ? repo.puzzleForWeek(round) : null;
-	if (!puzzle) return { ok: false as const, status: 409, message: 'Fasiten er ikke ute ennå.' };
-	repo.db.transaction(() => {
-		const attempt = repo.startAttempt(puzzle.id, playerId, now());
-		if (!attempt.finishedAt) repo.saveAttempt(attempt.id, giveUp(attempt, now()));
-	})();
-	return { ok: true as const };
 }
 
 function ranking(

@@ -38,8 +38,16 @@ vi.mock('./config', async (original) => ({
 	now: () => state.clock
 }));
 
-const { finalResults, giveUpRound, guessRound, mayReveal, revealedRound, startRound, voteRound } =
-	await import('./rounds');
+const {
+	catchUpWeeks,
+	finalResults,
+	guessRound,
+	mayReveal,
+	previousWeek,
+	revealedRound,
+	startRound,
+	voteRound
+} = await import('./rounds');
 
 const puzzle: Puzzle = {
 	groups: [
@@ -120,10 +128,11 @@ describe('catching up an old week', () => {
 		if (done.view === 'results') expect(done.results.groups).toHaveLength(4);
 	});
 
-	it('shows a voided week straight away, since it does not count', () => {
+	it('hides a voided week too until the viewer has played it', () => {
 		const id = state.repo.puzzleForWeek(1)!.id;
 		state.repo.setPuzzleStatus(id, 'voided', 'broken');
-		expect(revealedRound(1, bob.id).view).toBe('results');
+		expect(revealedRound(1, bob.id).view).toBe('catchup');
+		expect(() => finalResults(1, bob.id)).toThrow();
 	});
 
 	it('still refuses a round that has not opened', () => {
@@ -142,36 +151,26 @@ describe('catching up a door after the finale', () => {
 	});
 });
 
-describe('Vis fasit (give up)', () => {
-	it('is refused while the round is still open', () => {
-		expect(giveUpRound(12, anna.id)).toMatchObject({ ok: false, status: 409 });
-		expect(state.repo.attempt(state.repo.puzzleForWeek(12)!.id, anna.id)).toBeNull();
+describe('seeing the answers', () => {
+	it('needs a played attempt: no way to reveal them without playing', () => {
+		startRound(1, bob.id);
+		expect(revealedRound(1, bob.id).view).toBe('catchup');
+		expect(() => finalResults(1, bob.id)).toThrow();
 	});
 
-	it('ends the attempt as lost with 4 mistakes and reveals the answers', () => {
+	it('shows them after losing on mistakes, like after solving', () => {
 		startRound(1, bob.id);
-		guessRound(1, bob.id, ['a1', 'a2', 'a3', 'a4']);
-		expect(giveUpRound(1, bob.id)).toEqual({ ok: true });
-
+		for (const w of [
+			['a1', 'a2', 'b1', 'b2'],
+			['a1', 'a3', 'b1', 'b3'],
+			['a1', 'a4', 'b1', 'b4'],
+			['a2', 'a3', 'b2', 'b3']
+		]) {
+			guessRound(1, bob.id, w);
+		}
 		const a = state.repo.attempt(state.repo.puzzleForWeek(1)!.id, bob.id)!;
-		expect(a).toMatchObject({ groupsSolved: 1, mistakes: 4 });
 		expect(a.finishedAt).not.toBeNull();
 		expect(revealedRound(1, bob.id).view).toBe('results');
-		expect(guessRound(1, bob.id, ['b1', 'b2', 'b3', 'b4'])).toMatchObject({ ok: false });
-	});
-
-	it('starts and ends an attempt for someone who never started', () => {
-		expect(giveUpRound(1, bob.id)).toEqual({ ok: true });
-		const a = state.repo.attempt(state.repo.puzzleForWeek(1)!.id, bob.id)!;
-		expect(a).toMatchObject({ groupsSolved: 0, mistakes: 4 });
-	});
-
-	it('leaves a finished attempt untouched', () => {
-		startRound(1, bob.id);
-		solveAll(1, bob.id);
-		giveUpRound(1, bob.id);
-		const a = state.repo.attempt(state.repo.puzzleForWeek(1)!.id, bob.id)!;
-		expect(a).toMatchObject({ groupsSolved: 4, mistakes: 0 });
 	});
 });
 
@@ -180,5 +179,36 @@ describe('voting on a caught-up round', () => {
 		startRound(1, bob.id);
 		solveAll(1, bob.id);
 		expect(voteRound(1, bob.id, 'bad')).toMatchObject({ ok: false, status: 409 });
+	});
+});
+
+describe('weeks without a puzzle', () => {
+	// Weeks 1, 3 and 5 had a puzzle; 2 and 4 had none. Week 5 is voided.
+	beforeEach(() => {
+		state.repo.insertPuzzle(3, puzzle);
+		const w5 = state.repo.insertPuzzle(5, puzzle);
+		state.repo.setPuzzleStatus(w5, 'voided', 'broken');
+	});
+
+	it('lists only past weeks that had a puzzle to catch up', () => {
+		expect(catchUpWeeks(bob.id).map((w) => w.week)).toEqual([1, 3]);
+	});
+
+	it('drops a week from the list once the player has finished it', () => {
+		startRound(1, bob.id);
+		solveAll(1, bob.id);
+		startRound(3, bob.id);
+		expect(catchUpWeeks(bob.id)).toEqual([{ week: 3, path: '/uke/3', started: true }]);
+	});
+
+	it('lists nothing before any week has been revealed', () => {
+		state.clock = new Date('2026-10-05T10:00:00Z'); // week 1 is still open
+		expect(catchUpWeeks(bob.id)).toEqual([]);
+	});
+
+	it('links back past weeks that had no puzzle', () => {
+		expect(previousWeek(5)).toBe(3);
+		expect(previousWeek(3)).toBe(1);
+		expect(previousWeek(1)).toBeNull();
 	});
 });

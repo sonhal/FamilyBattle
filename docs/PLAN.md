@@ -82,14 +82,16 @@ time, also after its answers are revealed (weeks from Thursday, doors from the f
   winner is announced. The owner chose this knowing the answers are public by then (honour system).
 - **No spoilers for the late player.** On a revealed round, a viewer who hasn't finished it gets
   the board (`rounds.revealedRound` → `catchup`), never the groups, ranking or voting;
-  `finalResults` 404s for them as a second guard (`rounds.mayReveal`). A voided round has no
-  points at stake, so it shows its results straight away.
-- **"Vis fasit"** (`?/giveUp`, revealed rounds only) ends the viewer's attempt as lost, starting
-  one if needed, with `mistakes = 4`. Giving up thus ranks like running out of mistakes, never
-  better than playing on.
+  `finalResults` 404s for them as a second guard (`rounds.mayReveal`).
+- **Answers only after playing.** There is no way to see a round's answers without playing it to
+  the end (all four groups or four mistakes). That holds for voided rounds too, and there is no
+  give-up button (a "Vis fasit" button was tried and removed the same day).
+- Weeks with no puzzle are skipped: the front page's "Uker å ta igjen" (`rounds.catchUpWeeks`)
+  lists only past weeks that had an active puzzle, and the "← Uke n" link on `/uke/[n]`
+  (`rounds.previousWeek`) jumps back to the nearest earlier week that had one.
 - Voting still locks at `closesAt`; a late player can vote only while the review phase lasts.
 - The weekly puzzle that is open right now is still played on `/`; `/uke/[n]` takes `start`,
-  `guess` and `giveUp` for catch-up. The front page lists unfinished past weeks, and the door
+  `guess` for catch-up. The front page lists unfinished past weeks, and the door
   calendar keeps unfinished doors as "open"/"started" after the finale.
 
 ## Season calendar

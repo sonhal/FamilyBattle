@@ -117,13 +117,3 @@ export function applyGuess(
 export function guessGrid(groups: Group[], guesses: GuessRecord[]): Color[][] {
 	return guesses.map((g) => g.words.map((w) => groups[groupIndexOf(groups, w)].color));
 }
-
-/**
- * Ends an attempt as lost so the player can see the answers of a round that
- * is already revealed. It counts as running out of mistakes, so giving up is
- * never better than playing on. Pure: the caller persists the returned state.
- */
-export function giveUp(state: AttemptState, now: Date): AttemptState {
-	if (state.finishedAt) return state;
-	return { ...state, mistakes: MAX_MISTAKES, finishedAt: now.toISOString() };
-}

@@ -2,9 +2,9 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { season } from '#lib/server/index.ts';
 import { now } from '#lib/server/config.ts';
 import {
-	giveUpRound,
 	guessRound,
 	liveResults,
+	previousWeek,
 	revealedRound,
 	startRound,
 	voteRound
@@ -24,15 +24,17 @@ function parseWeek(param: string) {
 export const load: PageServerLoad = ({ params, locals }) => {
 	const week = parseWeek(params.n);
 	const phase = phaseOf(season, week, now());
+	// Skip weeks that had no puzzle, so the link never leads to an empty week.
+	const prev = previousWeek(week);
 	if (phase === 'open') {
 		// The open week is played on the front page; here only its live results.
 		const live = liveResults(week, locals.player.id);
 		if (!live) error(404, 'Fullfør ukens oppgave for å se resultatene så langt.');
-		return { view: 'live' as const, results: live };
+		return { view: 'live' as const, prev, results: live };
 	}
 	if (phase === 'upcoming') error(404, 'Resultatene er ikke klare ennå.');
 	// A missed week can still be played here; the answers show once it's done.
-	return revealedRound(week, locals.player.id);
+	return { prev, ...revealedRound(week, locals.player.id) };
 };
 
 // Catch-up play for weeks whose answers are already out (the open week is played on `/`).
@@ -47,11 +49,6 @@ export const actions: Actions = {
 		const out = guessRound(week, locals.player.id, (await request.formData()).getAll('word'));
 		if (!out.ok) return fail(out.status, { message: out.message });
 		return { result: out.result };
-	},
-
-	giveUp: ({ params, locals }) => {
-		const out = giveUpRound(parseWeek(params.n), locals.player.id);
-		if (!out.ok) return fail(out.status, { message: out.message });
 	},
 
 	vote: async ({ params, locals, request }) => {

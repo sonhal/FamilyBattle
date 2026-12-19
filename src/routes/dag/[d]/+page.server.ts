@@ -2,7 +2,6 @@ import { error, fail } from '@sveltejs/kit';
 import { season } from '#lib/server/index.ts';
 import { now } from '#lib/server/config.ts';
 import {
-	giveUpRound,
 	guessRound,
 	liveResults,
 	playState,
@@ -55,12 +54,6 @@ export const actions: Actions = {
 		const out = guessRound(round, locals.player.id, words);
 		if (!out.ok) return fail(out.status, { message: out.message });
 		return { result: out.result };
-	},
-
-	giveUp: ({ params, locals }) => {
-		const { round } = parseDay(params.d);
-		const out = giveUpRound(round, locals.player.id);
-		if (!out.ok) return fail(out.status, { message: out.message });
 	},
 
 	vote: async ({ params, locals, request }) => {

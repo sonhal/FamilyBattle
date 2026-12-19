@@ -11,9 +11,9 @@
 	<title>{meta.title} · Ordkampen</title>
 </svelte:head>
 
-{#if meta.round > 1}
+{#if data.prev !== null}
 	<nav class="weeks" aria-label="Uker">
-		<a href="/uke/{meta.round - 1}">← Uke {meta.round - 1}</a>
+		<a href="/uke/{data.prev}">← Uke {data.prev}</a>
 	</nav>
 {/if}
 
