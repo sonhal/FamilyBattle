@@ -2,10 +2,11 @@ import { error, fail } from '@sveltejs/kit';
 import { season } from '#lib/server/index.ts';
 import { now } from '#lib/server/config.ts';
 import {
-	finalResults,
+	giveUpRound,
 	guessRound,
 	liveResults,
 	playState,
+	revealedRound,
 	roundMeta,
 	startRound,
 	voteRound
@@ -37,7 +38,8 @@ export const load: PageServerLoad = ({ params, locals }) => {
 		const live = play.state === 'playing' ? liveResults(round, locals.player.id) : null;
 		return { view: 'play' as const, ...nav, ...roundMeta(round), play, live };
 	}
-	return { view: 'results' as const, ...nav, results: finalResults(round, locals.player.id) };
+	// After the finale a missed door can still be played; the answers show once it's done.
+	return { ...nav, ...revealedRound(round, locals.player.id) };
 };
 
 export const actions: Actions = {
@@ -53,6 +55,12 @@ export const actions: Actions = {
 		const out = guessRound(round, locals.player.id, words);
 		if (!out.ok) return fail(out.status, { message: out.message });
 		return { result: out.result };
+	},
+
+	giveUp: ({ params, locals }) => {
+		const { round } = parseDay(params.d);
+		const out = giveUpRound(round, locals.player.id);
+		if (!out.ok) return fail(out.status, { message: out.message });
 	},
 
 	vote: async ({ params, locals, request }) => {

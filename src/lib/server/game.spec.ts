@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { applyGuess, evaluate, guessGrid, MAX_SUBMISSIONS, type AttemptState } from './game';
+import {
+	applyGuess,
+	evaluate,
+	giveUp,
+	guessGrid,
+	MAX_MISTAKES,
+	MAX_SUBMISSIONS,
+	type AttemptState
+} from './game';
 import { cleanPuzzle, validatePuzzle, type Group } from './puzzle-schema';
 import { seededShuffle } from './shuffle';
 
@@ -137,5 +145,23 @@ describe('seededShuffle', () => {
 		expect(seededShuffle(words, '1:7')).toEqual(a);
 		expect(seededShuffle(words, '2:7')).not.toEqual(a);
 		expect([...a].sort()).toEqual([...words].sort());
+	});
+});
+
+describe('giveUp', () => {
+	const at = new Date('2026-12-19T10:00:00Z');
+	const fresh = { groupsSolved: 1, mistakes: 1, guesses: [], submissions: 2, finishedAt: null };
+
+	it('ends a running attempt as lost', () => {
+		expect(giveUp(fresh, at)).toEqual({
+			...fresh,
+			mistakes: MAX_MISTAKES,
+			finishedAt: at.toISOString()
+		});
+	});
+
+	it('leaves a finished attempt as it was', () => {
+		const done = { ...fresh, groupsSolved: 4, finishedAt: '2026-12-18T10:00:00.000Z' };
+		expect(giveUp(done, at)).toBe(done);
 	});
 });

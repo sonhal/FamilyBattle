@@ -2,11 +2,13 @@
 
 A Connections-style puzzle league for the family. The autumn season was one puzzle per week
 (played Sunday to Wednesday); from Dec 19 to New Year's Eve it is a cosy cabin-themed "julekalender"
-with one door (puzzle) a day and a countdown of challenges left until New Year. Missed doors can
-be caught up until the finale on Dec 31 at 17:00, when every answer and the season winner are
-revealed. Daily points are half a week's and add to the season total. Built with SvelteKit 3,
-SQLite and the Claude API (for puzzle generation). Once you've finished the week's puzzle you
-see the results so far; answers and final results come on Thursday.
+with one door (puzzle) a day and a countdown of challenges left until New Year. Answers and the
+season winner are revealed at the finale on Dec 31 at 17:00. Daily points are half a week's and
+add to the season total. Built with SvelteKit 3, SQLite and the Claude API (for puzzle
+generation). Once you've finished the week's puzzle you see the results so far; answers and final
+results come on Thursday. Any week or door that has opened stays playable for good: a missed one
+can be caught up at any time and counts in the standings, and its answers stay hidden from that
+player until they finish it (or give up with "Vis fasit").
 
 Players see Norwegian (Bokmål), puzzles included. Code, config and documentation are in English.
 

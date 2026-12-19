@@ -55,7 +55,7 @@ Decided Dec 18: the season ends with a cosy cabin-themed "julekalender" instead 
 | --------- | ---------------------------------------------------------------------------------------------- |
 | Rounds    | Weeks 1–11 stay. Then 13 daily doors ("luker"), Dec 19–31, stored as rounds 12–24 in `week`    |
 | Unlocking | Door `d` opens at 00:00 Oslo on `DAILY_START + d − 1`                                          |
-| Catch-up  | Every unlocked door stays playable until the finale, `SEASON_FINALE` (Dec 31, 17:00 Oslo)      |
+| Catch-up  | Every unlocked door stays playable, also after the finale (see Catch-up below)                 |
 | Reveal    | Answers, final rankings and voting for all doors at the finale; votes lock Jan 3 00:00         |
 | Live view | As for weeks: finishing a door shows its provisional ranking (finished attempts only)          |
 | Points    | A door is worth `DAILY_WEIGHT` = ½ a week (5, 3.5, 2.5, …); one season total, 2 worst dropped  |
@@ -71,6 +71,26 @@ Decided Dec 18: the season ends with a cosy cabin-themed "julekalender" instead 
   finale. Doors before their day are locked (start is refused server-side too).
 - `/uke/[n]` for a door round redirects to `/dag/[d]`. Play, results and voting for any round
   share `lib/server/rounds.ts`.
+
+## Catch-up of revealed rounds
+
+Decided Dec 19: no round closes for play. Any week or door that has opened can be played at any
+time, also after its answers are revealed (weeks from Thursday, doors from the finale).
+
+- **Late plays count.** A catch-up attempt is an ordinary attempt: it ranks in that round and
+  counts in the season standings, so published rankings and standings can change, also after the
+  winner is announced. The owner chose this knowing the answers are public by then (honour system).
+- **No spoilers for the late player.** On a revealed round, a viewer who hasn't finished it gets
+  the board (`rounds.revealedRound` → `catchup`), never the groups, ranking or voting;
+  `finalResults` 404s for them as a second guard (`rounds.mayReveal`). A voided round has no
+  points at stake, so it shows its results straight away.
+- **"Vis fasit"** (`?/giveUp`, revealed rounds only) ends the viewer's attempt as lost, starting
+  one if needed, with `mistakes = 4`. Giving up thus ranks like running out of mistakes, never
+  better than playing on.
+- Voting still locks at `closesAt`; a late player can vote only while the review phase lasts.
+- The weekly puzzle that is open right now is still played on `/`; `/uke/[n]` takes `start`,
+  `guess` and `giveUp` for catch-up. The front page lists unfinished past weeks, and the door
+  calendar keeps unfinished doors as "open"/"started" after the finale.
 
 ## Season calendar
 
@@ -252,7 +272,8 @@ ones with the same key, and the season tiebreak.
 - During the open phase, `/uke/[n]` serves the live view described in Decisions (finished
   viewers only, no groups, no voting). Everyone else gets a 404.
 - `/week/[n]` (phase `review` or `closed`) shows all four groups and the weekly ranking with each
-  player's guess grid (the coloured squares).
+  player's guess grid (the coloured squares), to a viewer who has finished the week. Anyone else
+  gets the board to catch it up (see Catch-up of revealed rounds).
 - `?/vote` is allowed only when the player has an attempt and the phase is `review`. It upserts the vote.
   The page shows only _your_ vote, never tallies.
 - `/admin` (`isAdmin` only, enforced in the `load` and in every action):

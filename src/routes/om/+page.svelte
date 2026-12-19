@@ -50,8 +50,8 @@
 		</p>
 		<ul>
 			<li>
-				Har du ikke rukket en luke? Du kan <strong>ta igjen</strong> alle åpne luker helt til
-				{data.daily.finaleDay} kl. {data.daily.finaleTime}.
+				Har du ikke rukket en luke? Du kan <strong>ta igjen</strong> alle luker som har åpnet, når som
+				helst, også etter nyttårsaften. De teller i stillingen som vanlig.
 			</li>
 			<li>
 				Når du er ferdig med en luke, ser du resultatene og stillingen så langt for den luken,
@@ -59,7 +59,8 @@
 			</li>
 			<li>
 				Fasiten og de endelige resultatene for alle lukene kommer {data.daily.finaleDay} kl.
-				{data.daily.finaleTime}. Da kan du også stemme hvis du synes en oppgave var urettferdig.
+				{data.daily.finaleTime}. Da kan du også stemme hvis du synes en oppgave var urettferdig. En
+				luke du ikke har spilt ferdig, viser fasiten først når du er ferdig.
 			</li>
 			<li>
 				En luke gir halvparten av ukepoengene: {data.dailyPoints.map(formatPoints).join(', ')}.
@@ -74,6 +75,12 @@
 		Sesongen startet {data.seasonStart} med {data.weeks} ukesoppgaver. Hver uke var åpen søndag til onsdag,
 		og svarene kom torsdag. Plassene ga {data.points.join(', ')} poeng, og poengene fra ukene teller fortsatt
 		i stillingen.
+	</p>
+	<p>
+		Gikk du glipp av en uke? Du kan fortsatt spille den fra forsiden eller stillingen. Fasiten og
+		resultatene for uka ser du først når du er ferdig, og resultatet ditt teller i stillingen som
+		vanlig. Vil du heller se fasiten med en gang, kan du trykke «Vis fasit». Da teller runden som
+		tapt med 4 feil.
 	</p>
 	<p>
 		Plassen din i en runde avgjøres av antall grupper du fant, så færrest feil, så tiden. Likt

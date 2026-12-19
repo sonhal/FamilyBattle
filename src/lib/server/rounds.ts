@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { now } from './config';
-import { applyGuess, guessGrid } from './game';
+import { applyGuess, giveUp, guessGrid } from './game';
 import { repo, season } from './index';
 import { createRateLimiter } from './rate-limit';
 import { liveRound, solveMs, weekResults } from './results';
@@ -44,13 +44,35 @@ export function playState(round: number, playerId: number) {
 	};
 }
 
-function openPuzzle(round: number | null) {
-	if (round === null || phaseOf(season, round, now()) !== 'open') return null;
+/**
+ * Every round that has opened stays playable, also after its answers are
+ * revealed, so a missed week or door can be caught up. A late attempt counts
+ * like any other in the ranking and the standings.
+ */
+function playablePuzzle(round: number | null) {
+	if (round === null || phaseOf(season, round, now()) === 'upcoming') return null;
 	return repo.puzzleForWeek(round);
 }
 
+/** Answers and final results are out for everyone who has finished the round. */
+export function isRevealed(round: number): boolean {
+	const phase = phaseOf(season, round, now());
+	return phase === 'review' || phase === 'closed';
+}
+
+/**
+ * Whether the viewer may see a revealed round's answers: once they have
+ * finished it (or given up), or when the round is voided and doesn't count.
+ * Otherwise they get the board, so they can still play it.
+ */
+export function mayReveal(round: number, playerId: number): boolean {
+	const puzzle = repo.puzzleForWeek(round);
+	if (!puzzle || puzzle.status === 'voided') return true;
+	return repo.attempt(puzzle.id, playerId)?.finishedAt != null;
+}
+
 export function startRound(round: number | null, playerId: number) {
-	const puzzle = openPuzzle(round);
+	const puzzle = playablePuzzle(round);
 	if (!puzzle) return { ok: false as const, status: 409, message: 'Denne oppgaven er ikke åpen.' };
 	repo.startAttempt(puzzle.id, playerId, now());
 	return { ok: true as const };
@@ -60,8 +82,8 @@ export function guessRound(round: number | null, playerId: number, words: FormDa
 	if (!guessLimiter(String(playerId))) {
 		return { ok: false as const, status: 429, message: 'Rolig litt.' };
 	}
-	const puzzle = openPuzzle(round);
-	if (!puzzle) return { ok: false as const, status: 409, message: 'Denne oppgaven er stengt.' };
+	const puzzle = playablePuzzle(round);
+	if (!puzzle) return { ok: false as const, status: 409, message: 'Denne oppgaven er ikke åpen.' };
 
 	// better-sqlite3 transactions are synchronous, so two quick taps on
 	// Submit are applied one after the other, never interleaved.
@@ -78,6 +100,21 @@ export function guessRound(round: number | null, playerId: number, words: FormDa
 		return { ok: false as const, status: 400, message: outcome.reason };
 	if (outcome.kind === 'already_guessed') return { ok: true as const, result: 'already_guessed' };
 	return { ok: true as const, result: outcome.verdict };
+}
+
+/**
+ * "Vis fasit" on a revealed round: ends the viewer's attempt as lost (starting
+ * one if needed) so the answers can be shown. Not while the round is open,
+ * when the answers are still secret for everyone.
+ */
+export function giveUpRound(round: number, playerId: number) {
+	const puzzle = isRevealed(round) ? repo.puzzleForWeek(round) : null;
+	if (!puzzle) return { ok: false as const, status: 409, message: 'Fasiten er ikke ute ennå.' };
+	repo.db.transaction(() => {
+		const attempt = repo.startAttempt(puzzle.id, playerId, now());
+		if (!attempt.finishedAt) repo.saveAttempt(attempt.id, giveUp(attempt, now()));
+	})();
+	return { ok: true as const };
 }
 
 function ranking(
@@ -130,13 +167,17 @@ export function liveResults(round: number, playerId: number) {
 	};
 }
 
-/** Answers, final ranking and voting, once play has closed for everyone. */
+/**
+ * Answers, final ranking and voting, once the round is revealed and the
+ * viewer has finished it (see `mayReveal`).
+ */
 export function finalResults(round: number, playerId: number) {
 	const phase = phaseOf(season, round, now());
-	// Answers stay hidden until play has closed for everyone.
+	// Answers stay hidden until the round is revealed, and from anyone who can still play it.
 	if (phase === 'upcoming' || phase === 'open') error(404, 'Resultatene er ikke klare ennå.');
 	const puzzle = repo.puzzleForWeek(round);
 	if (!puzzle) error(404, 'Ingen oppgave denne runden.');
+	if (!mayReveal(round, playerId)) error(404, 'Spill oppgaven for å se fasiten.');
 	const played = repo.attempt(puzzle.id, playerId) !== null;
 	return {
 		live: false as const,
@@ -152,6 +193,17 @@ export function finalResults(round: number, playerId: number) {
 			locksAt: closesAt(season, round).toISO()!
 		}
 	};
+}
+
+/**
+ * A revealed round from the viewer's side: the final results if they may see
+ * the answers, otherwise the board so they can catch it up.
+ */
+export function revealedRound(round: number, playerId: number) {
+	if (mayReveal(round, playerId)) {
+		return { view: 'results' as const, results: finalResults(round, playerId) };
+	}
+	return { view: 'catchup' as const, ...roundMeta(round), play: playState(round, playerId) };
 }
 
 export function voteRound(round: number, playerId: number, value: FormDataEntryValue | null) {

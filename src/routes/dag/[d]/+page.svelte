@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Board from '#lib/components/Board.svelte';
+	import CatchUp from '#lib/components/CatchUp.svelte';
 	import LocalTime from '#lib/components/LocalTime.svelte';
 	import RoundResults from '#lib/components/RoundResults.svelte';
 
@@ -74,6 +75,8 @@
 			{/if}
 		{/if}
 	{/if}
+{:else if data.view === 'catchup'}
+	<CatchUp play={data.play} {form} isDay={true} closesAt={data.closesAt} />
 {:else}
 	{#if data.results.voided}
 		<p class="muted">Denne luken teller ikke i sesongen.</p>
