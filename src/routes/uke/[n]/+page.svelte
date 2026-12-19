@@ -1,30 +1,36 @@
 <script lang="ts">
+	import CatchUp from '#lib/components/CatchUp.svelte';
 	import RoundResults from '#lib/components/RoundResults.svelte';
 
 	let { data, form } = $props();
+
+	let meta = $derived(data.view === 'catchup' ? data : data.results);
 </script>
 
 <svelte:head>
-	<title>{data.title} · Ordkampen</title>
+	<title>{meta.title} · Ordkampen</title>
 </svelte:head>
 
-{#if data.round > 1}
+{#if data.prev !== null}
 	<nav class="weeks" aria-label="Uker">
-		<a href="/uke/{data.round - 1}">← Uke {data.round - 1}</a>
+		<a href="/uke/{data.prev}">← Uke {data.prev}</a>
 	</nav>
 {/if}
 
 <h1>
-	{data.title}
-	{#if data.live}<span class="badge live">Foreløpig</span>{/if}
-	{#if data.voided}<span class="badge">Annullert</span>{/if}
+	{meta.title}
+	{#if data.view === 'live'}<span class="badge live">Foreløpig</span>{/if}
+	{#if data.view !== 'catchup' && data.results.voided}<span class="badge">Annullert</span>{/if}
 </h1>
 
-{#if data.voided}
-	<p class="muted">Denne uken teller ikke i sesongen.</p>
+{#if data.view === 'catchup'}
+	<CatchUp play={data.play} {form} isDay={false} closesAt={data.closesAt} />
+{:else}
+	{#if data.results.voided}
+		<p class="muted">Denne uken teller ikke i sesongen.</p>
+	{/if}
+	<RoundResults data={data.results} {form} />
 {/if}
-
-<RoundResults {data} {form} />
 
 <style>
 	.weeks {

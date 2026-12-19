@@ -2,7 +2,14 @@ import { fail } from '@sveltejs/kit';
 import { repo, season } from '#lib/server/index.ts';
 import { now } from '#lib/server/config.ts';
 import { standingsAt } from '#lib/server/results.ts';
-import { guessRound, playState, roundMeta, startRound } from '#lib/server/rounds.ts';
+import {
+	catchUpWeeks,
+	guessRound,
+	mayReveal,
+	playState,
+	roundMeta,
+	startRound
+} from '#lib/server/rounds.ts';
 import {
 	challengesLeft,
 	currentWeek,
@@ -29,10 +36,10 @@ function weekly(t: Date, playerId: number) {
 	}
 	const base = { week, weeks: season.weeks, ...roundMeta(week) };
 	if (phaseOf(season, week, t) !== 'open') {
-		return {
-			...base,
-			state: repo.puzzleForWeek(week) ? ('review' as const) : ('missing' as const)
-		};
+		const puzzle = repo.puzzleForWeek(week);
+		if (!puzzle) return { ...base, state: 'missing' as const };
+		// Missed it? It can still be played on /uke/[n].
+		return { ...base, state: 'review' as const, finished: mayReveal(week, playerId) };
 	}
 	return { ...base, ...playState(week, playerId) };
 }
@@ -55,7 +62,8 @@ function december(t: Date, playerId: number) {
 		let status: DoorStatus;
 		if (phase === 'upcoming') status = 'locked';
 		else if (!puzzle) status = 'missing';
-		else if (phase !== 'open') status = 'revealed';
+		// Revealed doors stay playable for anyone who hasn't finished them.
+		else if (phase !== 'open' && mayReveal(round, playerId)) status = 'revealed';
 		else if (!attempt) status = 'open';
 		else status = attempt.finishedAt ? 'done' : 'started';
 		return {
@@ -112,6 +120,7 @@ export const load: PageServerLoad = ({ locals }) => {
 	const showDecember = period !== null && (period !== 'before' || t >= teaserFrom!);
 	return {
 		weekly: weekly(t, playerId),
+		catchUpWeeks: catchUpWeeks(playerId),
 		december: showDecember ? december(t, playerId) : null
 	};
 };

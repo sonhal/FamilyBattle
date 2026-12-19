@@ -39,6 +39,13 @@
 				</ol>
 			{/if}
 			<p><a class="primary" href="/stilling">Se hele stillingen</a></p>
+			{#if dec.catchUp > 0}
+				<p class="finale-catchup">
+					Du har {dec.catchUp}
+					{dec.catchUp === 1 ? 'luke' : 'luker'} du ikke har spilt. De kan fortsatt tas igjen, og teller
+					i stillingen.
+				</p>
+			{/if}
 		</section>
 	{:else}
 		<Countdown left={dec.left} newYearAt={dec.newYearAt} />
@@ -71,8 +78,8 @@
 		{#if dec.catchUp > 0}
 			<p class="catchup">
 				🕯️ Du har {dec.catchUp}
-				{dec.catchUp === 1 ? 'tidligere luke' : 'tidligere luker'} å ta igjen. Alle lukene kan spilles
-				til <LocalTime iso={dec.finaleAt} />.
+				{dec.catchUp === 1 ? 'tidligere luke' : 'tidligere luker'} å ta igjen. De teller i stillingen
+				som vanlig.
 			</p>
 		{/if}
 	{/if}
@@ -117,7 +124,12 @@
 		{:else if wk.state === 'review'}
 			<section class="notice">
 				<h1>Uke {wk.week} er ferdigspilt</h1>
-				<p><a class="primary" href="/uke/{wk.week}">Se resultatene</a></p>
+				{#if wk.finished}
+					<p><a class="primary" href="/uke/{wk.week}">Se resultatene</a></p>
+				{:else}
+					<p>Du rakk den ikke, men du kan fortsatt ta den igjen.</p>
+					<p><a class="primary" href="/uke/{wk.week}">Spill uke {wk.week}</a></p>
+				{/if}
 				<p><a href="/stilling">Sesongstilling</a></p>
 			</section>
 		{:else if wk.state === 'not_started'}
@@ -138,13 +150,49 @@
 			<Board board={wk.board} {form} closesAt={wk.closesAt} resultsPath="/uke/{wk.week}" />
 		{/if}
 	{/if}
-{:else if wk.state === 'review'}
+{:else if wk.state === 'review' && wk.finished}
 	<p class="small week-link">
 		Uke {wk.week} er ferdigspilt: <a href="/uke/{wk.week}">se resultatene</a>.
 	</p>
 {/if}
 
+{#if data.catchUpWeeks.length > 0}
+	<section class="catchup-weeks">
+		<h2>Uker å ta igjen</h2>
+		<p class="small">
+			Disse ukene har du ikke spilt ferdig. De kan fortsatt spilles, og teller i stillingen som
+			vanlig. Fasiten ser du når du er ferdig.
+		</p>
+		<ul>
+			{#each data.catchUpWeeks as w (w.week)}
+				<li>
+					<a href={w.path}>Uke {w.week}</a>{#if w.started}<span class="small">
+							· påbegynt</span
+						>{/if}
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
+
 <style>
+	.catchup-weeks {
+		margin-top: 24px;
+	}
+
+	.catchup-weeks ul {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px 16px;
+		padding: 0;
+		list-style: none;
+	}
+
+	.catchup-weeks a {
+		color: inherit;
+		font-weight: 600;
+	}
+
 	h2 {
 		font-size: 1.2rem;
 	}
@@ -263,6 +311,11 @@
 		border-radius: 20px;
 		background: linear-gradient(160deg, var(--night-1), var(--night-2));
 		color: #fdf3e1;
+	}
+
+	.finale-catchup {
+		font-size: 0.9rem;
+		opacity: 0.85;
 	}
 
 	.finale h1 {
