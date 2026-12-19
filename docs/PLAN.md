@@ -60,7 +60,7 @@ Decided Dec 18: the season ends with a cosy cabin-themed "julekalender" instead 
 | Live view | As for weeks: finishing a door shows its provisional ranking (finished attempts only)          |
 | Points    | A door is worth `DAILY_WEIGHT` = ½ a week (5, 3.5, 2.5, …); one season total, 2 worst dropped  |
 | Countdown | Front page: big number of challenges left until New Year (today's included), and a clock       |
-| Puzzles   | Pre-made, fairly hard to hard, general topics; 13 + 2 spares in `scripts/daily-puzzles.txt`    |
+| Puzzles   | Pre-made, fairly hard to hard, general topics; 13 + 8 spares in `scripts/daily-puzzles.txt`    |
 | Spoilers  | The file is base64: no accidental reading, not secret. `load:daily` never prints words         |
 | Theme     | Timber-cabin look: log header, lusekofte band, snowfall, candlelight; dark mode is the evening |
 

@@ -4,6 +4,7 @@
  *
  *   pnpm load:daily --dry-run     # check what would happen, change nothing
  *   pnpm load:daily
+ *   pnpm load:daily --allow-word-reuse   # if too few candidates pass (categories still unique)
  *
  * Unplayed puzzles already sitting in those rounds (the generated weeks 12 and
  * 13) move to the reserves. A round someone has played is never touched: the
@@ -27,7 +28,9 @@ const { values: args } = parseArgs({
 			type: 'string',
 			default: path.join(path.dirname(new URL(import.meta.url).pathname), 'daily-puzzles.txt')
 		},
-		'dry-run': { type: 'boolean', default: false }
+		'dry-run': { type: 'boolean', default: false },
+		// Last resort: accept single words that an earlier week used (never a reused category).
+		'allow-word-reuse': { type: 'boolean', default: false }
 	}
 });
 
@@ -73,14 +76,17 @@ function main() {
 	// Words and categories of the weeks that were played must not come back.
 	const history = all.filter((p) => p.week !== null && p.week < first);
 	const { picked, skipped } = pickPuzzles(candidates, days, {
-		words: history.flatMap((p) => p.groups.flatMap((g) => g.words)),
+		words: args['allow-word-reuse'] ? [] : history.flatMap((p) => p.groups.flatMap((g) => g.words)),
 		categories: history.flatMap((p) => p.groups.map((g) => g.category))
 	});
 	for (const s of skipped) {
 		console.log(`Candidate ${s.index + 1}: skipped (${s.problems} problem(s), details hidden)`);
 	}
 	if (picked.length < days) {
-		throw new Error(`Only ${picked.length} usable puzzles for ${days} doors. Nothing was changed.`);
+		throw new Error(
+			`Only ${picked.length} usable puzzles for ${days} doors. Nothing was changed.` +
+				(args['allow-word-reuse'] ? '' : ' Try again with --allow-word-reuse.')
+		);
 	}
 
 	const toReserve = inDays.filter((p) => !candidates.some((c) => same(c, p)));
