@@ -51,18 +51,18 @@ change later without a data migration:
 
 Decided Dec 18: the season ends with a cosy cabin-themed "julekalender" instead of weeks 12 and 13.
 
-| Topic     | Decision                                                                                       |
-| --------- | ---------------------------------------------------------------------------------------------- |
-| Rounds    | Weeks 1–11 stay. Then 13 daily doors ("luker"), Dec 19–31, stored as rounds 12–24 in `week`    |
-| Unlocking | Door `d` opens at 00:00 Oslo on `DAILY_START + d − 1`                                          |
-| Catch-up  | Every unlocked door stays playable, also after the finale (see Catch-up below)                 |
-| Reveal    | Answers, final rankings and voting for all doors at the finale; votes lock Jan 3 00:00         |
-| Live view | As for weeks: finishing a door shows its provisional ranking (finished attempts only)          |
-| Points    | A door is worth `DAILY_WEIGHT` = ½ a week (5, 3.5, 2.5, …); one season total, 2 worst dropped  |
-| Countdown | Front page: big number of challenges left until New Year (today's included), and a clock       |
-| Puzzles   | Pre-made, fairly hard to hard, general topics; 13 + 8 spares in `scripts/daily-puzzles.txt`    |
-| Spoilers  | The file is base64: no accidental reading, not secret. `load:daily` never prints words         |
-| Theme     | Timber-cabin look: log header, lusekofte band, snowfall, candlelight; dark mode is the evening |
+| Topic     | Decision                                                                                                                                                                                                                                  |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rounds    | Weeks 1–11 stay. Then 13 daily doors ("luker"), Dec 19–31, stored as rounds 12–24 in `week`                                                                                                                                               |
+| Unlocking | Door `d` opens at 00:00 Oslo on `DAILY_START + d − 1`                                                                                                                                                                                     |
+| Catch-up  | Every unlocked door stays playable, also after the finale (see Catch-up below)                                                                                                                                                            |
+| Reveal    | Answers, final rankings and voting for all doors at the finale; votes lock Jan 3 00:00                                                                                                                                                    |
+| Live view | As for weeks: finishing a door shows its provisional ranking (finished attempts only)                                                                                                                                                     |
+| Points    | A door is worth `DAILY_WEIGHT` = ½ a week (5, 3.5, 2.5, …); one season total, 2 worst dropped                                                                                                                                             |
+| Countdown | Front page: big number of challenges left until New Year (today's included), and a clock                                                                                                                                                  |
+| Puzzles   | Pre-made, general topics; door 1 proved far too easy, so doors 2–13 were replaced (Dec 19) with hard ones: decoys in every group, words fitting several groups, wordplay in blue and purple. 12 + 4 spares in `scripts/daily-puzzles.txt` |
+| Spoilers  | The file is base64: no accidental reading, not secret. `load:daily` never prints words                                                                                                                                                    |
+| Theme     | Timber-cabin look: log header, lusekofte band, snowfall, candlelight; dark mode is the evening                                                                                                                                            |
 
 - `buildSeason` drops weeks that would open on or after `DAILY_START`, so the deployed
   `SEASON_WEEKS=13` keeps working and yields 11 weeks.

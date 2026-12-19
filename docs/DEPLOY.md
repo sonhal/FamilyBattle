@@ -143,7 +143,10 @@ docker compose run --rm tools load:daily
 
 - Doors are rounds 12–24 in `puzzles.week`, after the 11 weeks that were played. The unplayed
   generated puzzles for weeks 12 and 13 move to the reserves (`week` = NULL).
-- It refuses to touch a round anyone has played, skips a candidate whose words or categories were
+- When a release ships a new puzzle file, run it again: every door nobody has started gets a
+  puzzle from the new file (the old one moves to the reserves). A door with any attempt keeps
+  its puzzle and results.
+- It never touches a round anyone has started, skips a candidate whose words or categories were
   used in an earlier week (falling back to the spares), and prints no words. Running it again
   is a no-op.
 - If it still reports "Only N usable puzzles", run it with `--allow-word-reuse`: a single word
