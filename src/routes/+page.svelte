@@ -40,7 +40,7 @@
 			{/if}
 			<p><a class="primary" href="/stilling">Se hele stillingen</a></p>
 			{#if dec.catchUp > 0}
-				<p class="small">
+				<p class="finale-catchup">
 					Du har {dec.catchUp}
 					{dec.catchUp === 1 ? 'luke' : 'luker'} du ikke har spilt. De kan fortsatt tas igjen, og teller
 					i stillingen.
@@ -311,6 +311,11 @@
 		border-radius: 20px;
 		background: linear-gradient(160deg, var(--night-1), var(--night-2));
 		color: #fdf3e1;
+	}
+
+	.finale-catchup {
+		font-size: 0.9rem;
+		opacity: 0.85;
 	}
 
 	.finale h1 {
