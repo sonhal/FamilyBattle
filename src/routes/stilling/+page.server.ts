@@ -2,7 +2,7 @@ import { repo, season } from '#lib/server/index.ts';
 import { now } from '#lib/server/config.ts';
 import { seasonWeeksFor } from '#lib/server/results.ts';
 import { isDay, roundLabel, roundPath, totalRounds } from '#lib/server/schedule.ts';
-import { DAILY_WEIGHT, DROP_WORST, POINTS, seasonStandings } from '#lib/server/scoring.ts';
+import { DROP_WORST, POINTS, seasonStandings } from '#lib/server/scoring.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals }) => {
@@ -29,7 +29,6 @@ export const load: PageServerLoad = ({ locals }) => {
 		weeks: season.weeks,
 		days: season.daily?.days ?? 0,
 		points: POINTS,
-		dailyPoints: POINTS.map((p) => p * DAILY_WEIGHT),
 		liveCount: liveWeeks.length,
 		countedRounds: Math.max(1, rounds - voided - DROP_WORST),
 		revealed: weeks

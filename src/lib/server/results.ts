@@ -1,6 +1,6 @@
 import type { Repo } from './repo';
-import { isDay, phaseOf, revealedWeeks, totalRounds, type Season } from './schedule';
-import { DAILY_WEIGHT, seasonStandings, type SeasonWeek, type WeekResult } from './scoring';
+import { phaseOf, revealedWeeks, totalRounds, type Season } from './schedule';
+import { seasonStandings, type SeasonWeek, type WeekResult } from './scoring';
 
 // Bridges stored attempts to the pure scoring functions.
 
@@ -24,10 +24,6 @@ export function weekResults(
 		}));
 }
 
-export function roundWeight(season: Season, round: number): number {
-	return isDay(season, round) ? DAILY_WEIGHT : 1;
-}
-
 /** Only rounds past their open phase are included, so standings never leak an open round. */
 export function revealedSeasonWeeks(repo: Repo, season: Season, now: Date): SeasonWeek[] {
 	const weeks: SeasonWeek[] = [];
@@ -37,8 +33,7 @@ export function revealedSeasonWeeks(repo: Repo, season: Season, now: Date): Seas
 		weeks.push({
 			week,
 			voided: puzzle.status === 'voided',
-			results: weekResults(repo, puzzle.id),
-			weight: roundWeight(season, week)
+			results: weekResults(repo, puzzle.id)
 		});
 	}
 	return weeks;
@@ -91,8 +86,7 @@ export function seasonWeeksFor(
 		weeks.push({
 			week: l.week,
 			voided: l.puzzle.status === 'voided',
-			results: weekResults(repo, l.puzzle.id, { finishedOnly: true }),
-			weight: roundWeight(season, l.week)
+			results: weekResults(repo, l.puzzle.id, { finishedOnly: true })
 		});
 	}
 	weeks.sort((a, b) => a.week - b.week);

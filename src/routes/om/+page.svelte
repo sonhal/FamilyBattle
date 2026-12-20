@@ -1,6 +1,5 @@
 <script lang="ts">
 	import GroupRow from '#lib/components/GroupRow.svelte';
-	import { formatPoints } from '#lib/format.ts';
 
 	let { data } = $props();
 </script>
@@ -63,7 +62,7 @@
 				luke du ikke har spilt ferdig, viser fasiten først når du er ferdig.
 			</li>
 			<li>
-				En luke gir halvparten av ukepoengene: {data.dailyPoints.map(formatPoints).join(', ')}.
+				En luke gir like mange poeng som en uke: {data.points.join(', ')}.
 			</li>
 		</ul>
 	</section>
