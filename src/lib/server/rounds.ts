@@ -5,7 +5,7 @@ import { repo, season } from './index';
 import { createRateLimiter } from './rate-limit';
 import { liveRound, solveMs, weekResults } from './results';
 import { closesAt, isDay, phaseOf, reviewStartsAt, roundLabel, roundPath } from './schedule';
-import { DAILY_WEIGHT, rankWeek } from './scoring';
+import { rankWeek } from './scoring';
 import { boardView } from './views';
 
 // Play, live results, final results and voting for one round (a week or a
@@ -131,8 +131,7 @@ export function guessRound(round: number | null, playerId: number, words: FormDa
 function ranking(
 	puzzle: NonNullable<ReturnType<typeof repo.puzzleForWeek>>,
 	viewerId: number,
-	finishedOnly: boolean,
-	weight: number
+	finishedOnly: boolean
 ) {
 	const names = new Map(repo.players().map((p) => [p.id, p.displayName]));
 	const attempts = new Map(repo.attemptsForPuzzle(puzzle.id).map((a) => [a.playerId, a]));
@@ -142,7 +141,7 @@ function ranking(
 			name: names.get(p.playerId) ?? '?',
 			isMe: p.playerId === viewerId,
 			place: p.place,
-			points: p.points * weight,
+			points: p.points,
 			groupsSolved: p.groupsSolved,
 			mistakes: p.mistakes,
 			solveMs: solveMs(a),
@@ -172,7 +171,7 @@ export function liveResults(round: number, playerId: number) {
 		live: true as const,
 		...roundMeta(round),
 		voided: puzzle.status === 'voided',
-		ranking: ranking(puzzle, playerId, true, isDay(season, round) ? DAILY_WEIGHT : 1),
+		ranking: ranking(puzzle, playerId, true),
 		playing,
 		revealsAt: reviewStartsAt(season, round).toISO()!
 	};
@@ -195,7 +194,7 @@ export function finalResults(round: number, playerId: number) {
 		...roundMeta(round),
 		groups: puzzle.groups,
 		voided: puzzle.status === 'voided',
-		ranking: ranking(puzzle, playerId, false, isDay(season, round) ? DAILY_WEIGHT : 1),
+		ranking: ranking(puzzle, playerId, false),
 		vote: {
 			open: phase === 'review',
 			allowed: phase === 'review' && played,

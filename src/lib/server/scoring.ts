@@ -7,9 +7,6 @@ export const POINTS = [10, 7, 5, 4, 3, 2, 1];
 /** How many of each player's worst rounds are dropped from the season total. */
 export const DROP_WORST = 2;
 
-/** A daily December challenge is worth half a weekly puzzle. */
-export const DAILY_WEIGHT = 0.5;
-
 export interface WeekResult {
 	playerId: number;
 	groupsSolved: number;
@@ -61,8 +58,6 @@ export interface SeasonWeek {
 	week: number;
 	voided: boolean;
 	results: WeekResult[];
-	/** Multiplier for the placement points; 1 for weeks, DAILY_WEIGHT for days. */
-	weight?: number;
 }
 
 export interface PlayerWeek {
@@ -86,8 +81,8 @@ export interface Standing {
  * Season standings over the revealed rounds (weeks and days; "week" below).
  *
  * Each player's season total is the sum of their best `seasonWeeks - voided - DROP_WORST`
- * rounds, where `seasonWeeks` is the number of rounds in the season. A round's
- * points are its placement points times its weight. Until a player has more
+ * rounds, where `seasonWeeks` is the number of rounds in the season. Weeks and
+ * December doors earn the same placement points. Until a player has more
  * rounds than that, every round counts, so the drop only bites at the end of the
  * season. A missed round is worth 0 points.
  *
@@ -106,9 +101,8 @@ export function seasonStandings(weeks: SeasonWeek[], seasonWeeks: number): Stand
 	const playerIds = new Set<number>();
 	for (const w of active) {
 		const byPlayer = new Map<number, Placement>();
-		const weight = w.weight ?? 1;
 		for (const p of rankWeek(w.results)) {
-			byPlayer.set(p.playerId, { ...p, points: p.points * weight });
+			byPlayer.set(p.playerId, p);
 			playerIds.add(p.playerId);
 		}
 		placements.set(w.week, byPlayer);

@@ -112,7 +112,7 @@ describe('daily schedule', () => {
 });
 
 describe('daily scoring', () => {
-	it('gives a door half the points of a week', () => {
+	it('gives a door the same points as a week', () => {
 		const result = (playerId: number, mistakes: number) => ({
 			playerId,
 			groupsSolved: 4,
@@ -122,13 +122,19 @@ describe('daily scoring', () => {
 		const s = seasonStandings(
 			[
 				{ week: 1, voided: false, results: [result(1, 0), result(2, 1)] },
-				{ week: 12, voided: false, results: [result(2, 0), result(1, 1)], weight: 0.5 }
+				{ week: 12, voided: false, results: [result(2, 0), result(1, 1)] }
 			],
 			24
 		);
-		expect(s.map((x) => [x.playerId, x.total])).toEqual([
-			[1, 13.5], // 10 + 7/2
-			[2, 12] // 7 + 10/2
+		const points = (playerId: number) =>
+			s.find((x) => x.playerId === playerId)!.weeks.map((w) => [w.week, w.points]);
+		expect(points(1)).toEqual([
+			[1, 10],
+			[12, 7]
+		]);
+		expect(points(2)).toEqual([
+			[1, 7],
+			[12, 10]
 		]);
 	});
 });
@@ -177,7 +183,6 @@ describe('daily results', () => {
 		const forAnna = seasonWeeksFor(repo, season, dec22, anna.id);
 		expect(forAnna.liveWeeks).toEqual([12]); // door 3 isn't finished
 		expect(forAnna.weeks.map((w) => w.week)).not.toContain(13);
-		expect(forAnna.weeks.find((w) => w.week === 12)!.weight).toBe(0.5);
 	});
 
 	it('leaves every door out of the public standings until the finale', () => {
@@ -188,10 +193,10 @@ describe('daily results', () => {
 			[bob.id, 7]
 		]);
 		const after = standingsAt(repo, season, at('2026-12-31T16:00:00Z'));
-		// Bob: 7 + 10/2 + 10/2. Anna: 10 + 7/2 + 10/2 (her unfinished door 3 still ranks, alone).
+		// Bob: 7 + 10 + 10. Anna: 10 + 7 + 10 (her unfinished door 3 still ranks, alone).
 		const total = new Map(after.map((s) => [s.playerId, s.total]));
-		expect(total.get(bob.id)).toBe(17);
-		expect(total.get(anna.id)).toBe(18.5);
+		expect(total.get(bob.id)).toBe(27);
+		expect(total.get(anna.id)).toBe(27);
 	});
 
 	it('lets the admin void a door only after the finale', () => {

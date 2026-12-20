@@ -1,6 +1,6 @@
 import { season } from '#lib/server/index.ts';
 import { finaleAt, opensAt, roundOfDay } from '#lib/server/schedule.ts';
-import { DAILY_WEIGHT, DROP_WORST, POINTS } from '#lib/server/scoring.ts';
+import { DROP_WORST, POINTS } from '#lib/server/scoring.ts';
 import type { DateTime } from 'luxon';
 import type { PageServerLoad } from './$types';
 
@@ -22,7 +22,6 @@ export const load: PageServerLoad = () => {
 	return {
 		weeks: season.weeks,
 		points: POINTS,
-		dailyPoints: POINTS.map((p) => p * DAILY_WEIGHT),
 		dropWorst: DROP_WORST,
 		seasonStart: day(opensAt(season, 1)),
 		daily

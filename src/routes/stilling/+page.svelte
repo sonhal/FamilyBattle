@@ -58,9 +58,8 @@
 
 <section class="rules muted">
 	<p>
-		Plasspoeng hver uke: {data.points.join(', ')}. Hver luke i julekalenderen gir halvparten:
-		{data.dailyPoints.map(formatPoints).join(', ')}. Likt resultat deler poengene. En runde du ikke
-		spiller gir 0.
+		Plasspoeng for hver uke og hver luke i julekalenderen: {data.points.join(', ')}. Likt resultat
+		deler poengene. En runde du ikke spiller gir 0.
 	</p>
 	<p>
 		Bare de {data.countedRounds} beste rundene av {data.rounds} ({data.weeks} uker og {data.days} luker)
