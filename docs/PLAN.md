@@ -72,6 +72,20 @@ Decided Dec 18: the season ends with a cosy cabin-themed "julekalender" instead 
 - `/uke/[n]` for a door round redirects to `/dag/[d]`. Play, results and voting for any round
   share `lib/server/rounds.ts`.
 
+## Winner poster (`/vinner`)
+
+- Open to every player from the finale, like the final standings; before that the page only says
+  when the winner is announced, and no standings are sent to the browser (`finalBoard`, tested).
+  Linked from the front page and `/stilling` once the result is final.
+- One SVG component (`WinnerPoster.svelte`) in three formats: portrait 1080×1920 (Snapchat, chats),
+  landscape 1920×1080 (screens) and a light A4 sheet that saves ink. Everything is shown at once,
+  with animated fireworks on screen.
+- The PNG is made in the browser from that SVG, so the server needs no image library or fonts.
+  Text uses the device's own serif font and its width is estimated (`poster.ts`).
+- Shared places share the podium step height and the headline.
+- Not frozen: rounds caught up after the finale still count, so the poster can change later.
+  A picture already shared or printed doesn't.
+
 ## Catch-up of revealed rounds
 
 Decided Dec 19: no round closes for play. Any week or door that has opened can be played at any

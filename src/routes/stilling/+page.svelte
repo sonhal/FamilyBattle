@@ -26,6 +26,9 @@
 		spilt den.
 	</p>
 {:else}
+	{#if data.isFinal}
+		<p><a class="poster-link" href="/vinner">🏆 Se vinnerplakaten</a></p>
+	{/if}
 	<ol class="standings">
 		{#each data.standings as row, i (i)}
 			<li class:me={row.isMe}>
@@ -94,6 +97,11 @@
 	h2 {
 		font-size: 1.15rem;
 		margin: 24px 0 8px;
+	}
+
+	.poster-link {
+		color: inherit;
+		font-weight: 600;
 	}
 
 	.standings {

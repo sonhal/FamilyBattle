@@ -1,5 +1,5 @@
 import type { Repo } from './repo';
-import { phaseOf, revealedWeeks, totalRounds, type Season } from './schedule';
+import { phaseOf, resultsFinalAt, revealedWeeks, totalRounds, type Season } from './schedule';
 import { seasonStandings, type SeasonWeek, type WeekResult } from './scoring';
 
 // Bridges stored attempts to the pure scoring functions.
@@ -41,6 +41,18 @@ export function revealedSeasonWeeks(repo: Repo, season: Season, now: Date): Seas
 
 export function standingsAt(repo: Repo, season: Season, now: Date) {
 	return seasonStandings(revealedSeasonWeeks(repo, season, now), totalRounds(season));
+}
+
+/** The final standings with names, for the winner poster. null until the result is final. */
+export function finalBoard(repo: Repo, season: Season, now: Date) {
+	if (now < resultsFinalAt(season).toJSDate()) return null;
+	const names = new Map(repo.players().map((p) => [p.id, p.displayName]));
+	return standingsAt(repo, season, now).map((s) => ({
+		name: names.get(s.playerId) ?? '?',
+		place: s.place,
+		total: s.total,
+		wins: s.wins
+	}));
 }
 
 /**

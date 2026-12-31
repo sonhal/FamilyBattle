@@ -38,7 +38,10 @@
 					{/each}
 				</ol>
 			{/if}
-			<p><a class="primary" href="/stilling">Se hele stillingen</a></p>
+			{#if dec.podium.length > 0}
+				<p><a class="primary" href="/vinner">🏆 Se vinnerplakaten</a></p>
+			{/if}
+			<p><a href="/stilling">Se hele stillingen</a></p>
 			{#if dec.catchUp > 0}
 				<p class="finale-catchup">
 					Du har {dec.catchUp}

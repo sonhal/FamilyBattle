@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { openDatabase } from './db';
 import type { Puzzle } from './puzzle-schema';
 import { createRepo } from './repo';
-import { liveRound, seasonWeeksFor, standingsAt, weekResults } from './results';
+import { finalBoard, liveRound, seasonWeeksFor, standingsAt, weekResults } from './results';
 
 const season = { start: '2026-10-04', weeks: 13 };
 
@@ -62,6 +62,30 @@ describe('standingsAt', () => {
 		repo.setPuzzleStatus(w1, 'voided', 'two words fit two groups');
 		const s = standingsAt(repo, season, new Date('2026-10-12T10:00:00Z'));
 		expect(s).toEqual([]);
+	});
+});
+
+describe('finalBoard', () => {
+	const withDoors = {
+		start: '2026-10-04',
+		weeks: 2,
+		daily: { start: '2026-12-30', days: 2, finale: '2026-12-31T17:00' }
+	};
+
+	it('is null until the finale (17:00 Oslo)', () => {
+		const { repo } = setup();
+		expect(finalBoard(repo, withDoors, new Date('2026-12-31T15:59:59Z'))).toBeNull();
+		expect(finalBoard(repo, withDoors, new Date('2026-12-31T16:00:00Z'))).toEqual([
+			{ name: 'Bob', place: 1, total: 17, wins: 1 },
+			{ name: 'Anna', place: 2, total: 10, wins: 1 }
+		]);
+	});
+
+	it('waits for the last week when the season has no doors', () => {
+		const { repo } = setup();
+		const s = { start: '2026-10-04', weeks: 2 };
+		expect(finalBoard(repo, s, new Date('2026-10-14T21:59:59Z'))).toBeNull();
+		expect(finalBoard(repo, s, new Date('2026-10-14T22:00:00Z'))).toHaveLength(2);
 	});
 });
 
