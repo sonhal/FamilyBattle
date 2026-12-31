@@ -1,6 +1,6 @@
 import { repo, season } from '#lib/server/index.ts';
 import { now } from '#lib/server/config.ts';
-import { seasonWeeksFor } from '#lib/server/results.ts';
+import { finalBoard, seasonWeeksFor } from '#lib/server/results.ts';
 import { isDay, roundLabel, roundPath, totalRounds } from '#lib/server/schedule.ts';
 import { DROP_WORST, POINTS, seasonStandings } from '#lib/server/scoring.ts';
 import type { PageServerLoad } from './$types';
@@ -25,6 +25,7 @@ export const load: PageServerLoad = ({ locals }) => {
 	};
 
 	return {
+		isFinal: finalBoard(repo, season, now()) !== null,
 		rounds,
 		weeks: season.weeks,
 		days: season.daily?.days ?? 0,

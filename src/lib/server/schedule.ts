@@ -113,6 +113,11 @@ export function reviewStartsAt(season: Season, round: number): DateTime {
 	return opensAt(season, round).plus({ days: 4 });
 }
 
+/** When the season's result is final: the finale, or the last week's reveal without doors. */
+export function resultsFinalAt(season: Season): DateTime {
+	return reviewStartsAt(season, totalRounds(season));
+}
+
 /** Voting locks. Weeks: next Sunday 00:00. Days: a few days into the new year. */
 export function closesAt(season: Season, round: number): DateTime {
 	if (isDay(season, round)) {
